@@ -25,20 +25,22 @@ public final class InstaBreakHandler {
     private InstaBreakHandler() {}
 
     public static final int OFF = 0;
-    /** 快速: 受控, 约创造模式速度。 */
+    /** 秒破, 但连拆有冷却 —— 盯着哪块哪块瞬间没, 按住不会一路往里钻。 */
     public static final int FAST = 1;
-    /** 瞬破: 一 tick 一个, 按住扫过去连拆一片。 */
+    /** 秒破且不限速 —— 按住扫过去一片片拆, 拆房子用。 */
     public static final int INSTANT = 2;
 
-    /** 原版算破坏进度时的除数(能收获的方块是 30)。我们强制判定为可收获, 所以恒取 30。 */
-    private static final float HARVEST_DIVISOR = 30.0F;
     /**
-     * 快速档每 tick 涨多少破坏进度。<b>必须小于 1</b>, 这正是两档的分界 ——
-     * 原版有两条路径: 进度一 tick 就 ≥1 会走 startDestroyBlock 那条, 它<b>不设冷却</b>,
-     * 按住鼠标扫过去每 tick 拆一个(20 个/秒); 不到 1 才走 continueDestroyBlock,
-     * 破坏完会设 5 tick 冷却。取 0.9 = 2 tick 挖穿 + 5 tick 冷却 ≈ 0.35 秒一个, 和创造模式差不多。
+     * FAST 档两次破坏之间的最小间隔(tick)。5 tick = 每秒 4 个, 和创造模式一个节奏。
+     * <p>
+     * 不这么限的话: 原版在破坏进度一 tick 就 ≥1 时走的是 startDestroyBlock 那条路径, 它<b>不设冷却</b>,
+     * 于是按住鼠标每 tick 拆一个(20 个/秒) —— 想挖一格结果一路钻进去五格。
      */
-    private static final float FAST_PROGRESS_PER_TICK = 0.9F;
+    private static final long FAST_COOLDOWN_TICKS = 5;
+
+    // 冷却只在客户端算(见 onBreakSpeed 的注释), 所以这两个字段在专用服务端上永远不会被碰。
+    private static BlockPos lastBrokenPos;
+    private static long lastBrokenTick = Long.MIN_VALUE;
 
     /** 当前档位: 服务端读存档, 客户端读服务端下发的镜像。 */
     private static int modeOf(Player player) {
@@ -47,21 +49,38 @@ public final class InstaBreakHandler {
 
     @SubscribeEvent
     public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
-        int mode = modeOf(event.getEntity());
-        if (mode == OFF) return;
+        Player player = event.getEntity();
 
-        if (mode == INSTANT) {
+        if (player instanceof ServerPlayer sp) {
+            // 服务端一律给满速, 它只负责"别驳回客户端"。
+            // 冷却<b>不能</b>放在这边: 服务端验收时算的是 进度 × 已挖 tick 数 ≥ 0.7, 一旦两端的冷却
+            // 窗口被网络延迟错开, 它就会判定没挖够、把方块发回来 —— 表现为破了又长回来。
+            // 真正的节奏由客户端把控(下面), 反正这是个 OP 指令, 服务端宽松没关系。
+            if (StorageService.storage(sp).breakMode() != OFF) event.setNewSpeed(Float.MAX_VALUE);
+            return;
+        }
+
+        int mode = ClientFlags.breakMode;
+        if (mode == OFF) return;
+        if (mode == INSTANT) { // 不限速: 想拆一片就是要这个
             event.setNewSpeed(Float.MAX_VALUE);
             return;
         }
 
         BlockPos pos = event.getPosition().orElse(null);
-        if (pos == null) return;
-        float hardness = event.getState().getDestroySpeed(event.getEntity().level(), pos);
-        // 0 = 本来就一碰就碎(草之类), -1 = 打死也挖不动(基岩), 两种都不用我们插手
-        if (hardness <= 0) return;
-        // 原版: 进度 = 挖掘速度 / 硬度 / 除数。反推出想要的速度。
-        event.setNewSpeed(hardness * HARVEST_DIVISOR * FAST_PROGRESS_PER_TICK);
+        long now = player.level().getGameTime();
+
+        // 还盯着上一次那格(比如刚点下去还没破) → 照常给满速, 别被自己的冷却卡住
+        if (pos != null && pos.equals(lastBrokenPos)) {
+            event.setNewSpeed(Float.MAX_VALUE);
+            return;
+        }
+        // 换了一格但冷却没过 → 这一 tick 不提速, 于是按住鼠标不会顺着往里钻
+        if (now - lastBrokenTick < FAST_COOLDOWN_TICKS) return;
+
+        lastBrokenPos = pos;
+        lastBrokenTick = now;
+        event.setNewSpeed(Float.MAX_VALUE);
     }
 
     /**
@@ -101,8 +120,8 @@ public final class InstaBreakHandler {
 
     public static String label(int mode) {
         return switch (mode) {
-            case FAST -> "快速 (受控, 约创造模式速度)";
-            case INSTANT -> "瞬破 (无冷却, 按住可连拆一片)";
+            case FAST -> "秒破 (每秒最多 4 个, 按住不会往里钻)";
+            case INSTANT -> "秒破·不限速 (按住可连拆一片)";
             default -> "关";
         };
     }
