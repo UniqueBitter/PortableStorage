@@ -731,11 +731,14 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
             requestWindow(0);
             return true;
         }
-        // 搜索框聚焦时按"打开背包"键(默认 E)只该输入字母, 不该把界面关掉。
-        // EditBox 对普通字母键返回 false, 于是会落到 AbstractContainerScreen 的"按背包键关界面"分支 ——
-        // 这里直接吞掉, 字符本身由随后的 charTyped 送进输入框。
-        if (this.search != null && this.search.isFocused()
-            && this.minecraft.options.keyInventory.isActiveAndMatches(InputConstants.getKey(key, scan))) {
+        // 背包键(默认 E)在这个界面里有两种含义, 按"搜索框里有没有字"来分:
+        // - 已经在搜索(框里有字): 这一下是想打字, 吞掉, 字符由随后的 charTyped 送进输入框。
+        //   否则搜"egg"打到 e 界面就没了。
+        // - 搜索框是空的(刚开界面还没打字): 按原版习惯再按一次关掉界面。
+        //   注意搜索框默认是聚焦的, 所以不能只看聚焦状态 —— 那样永远关不掉。
+        if (this.minecraft.options.keyInventory.isActiveAndMatches(InputConstants.getKey(key, scan))) {
+            if (this.search != null && this.search.isFocused() && !this.search.getValue().isEmpty()) return true;
+            onClose();
             return true;
         }
         return super.keyPressed(key, scan, mods);
