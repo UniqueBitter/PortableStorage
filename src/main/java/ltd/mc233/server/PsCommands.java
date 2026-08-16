@@ -17,6 +17,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import ltd.mc233.core.StorageService;
 
+
 /** 服务端指令。/glow 是纯客户端显示, 注册在客户端那边(见 PsClientEvents)。 */
 public final class PsCommands {
 
@@ -61,6 +62,19 @@ public final class PsCommands {
                         Commands.literal("insta")
                             .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.INSTANT))));
         }
+
+        // 无参 = 在 关 ↔ 默认半径 之间切; 带数字 = 设半径并开启。
+        d.register(
+            Commands.literal("aura")
+                .requires(s -> s.hasPermission(OP))
+                .executes(ctx -> {
+                    int cur = StorageService.storage(ctx.getSource().getPlayerOrException()).auraRadius();
+                    return setAura(ctx.getSource(), cur > 0 ? 0 : AuraHandler.DEFAULT_RADIUS);
+                })
+                .then(Commands.literal("off").executes(ctx -> setAura(ctx.getSource(), 0)))
+                .then(
+                    Commands.argument("半径", IntegerArgumentType.integer(1, 32))
+                        .executes(ctx -> setAura(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "半径")))));
 
         d.register(
             Commands.literal("repair")
@@ -140,6 +154,17 @@ public final class PsCommands {
         InstaBreakHandler.sync(p); // 客户端也得知道, 否则它那边的破坏进度还是按原速走
         msg(src, "快速挖掘: " + InstaBreakHandler.label(mode),
             mode == InstaBreakHandler.OFF ? ChatFormatting.RED : ChatFormatting.GREEN);
+        return 1;
+    }
+
+    private static int setAura(CommandSourceStack src, int radius)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        StorageService.storage(p).setAuraRadius(radius);
+        StorageService.data(p).setDirty();
+        int now = StorageService.storage(p).auraRadius();
+        msg(src, now > 0 ? "杀怪光环: 开 (半径 " + now + " 格, 只杀敌对生物)" : "杀怪光环: 关",
+            now > 0 ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
 
