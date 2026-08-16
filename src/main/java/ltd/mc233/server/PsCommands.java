@@ -1,0 +1,183 @@
+package ltd.mc233.server;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+
+import ltd.mc233.core.StorageService;
+
+/** 服务端指令。/glow 是纯客户端显示, 注册在客户端那边(见 PsClientEvents)。 */
+public final class PsCommands {
+
+    private PsCommands() {}
+
+    /** 作弊类指令要 OP(权限等级 2); 仓库维护类指令谁都能对自己用。 */
+    private static final int OP = 2;
+
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+
+        // ===== 仓库维护 =====
+        d.register(Commands.literal("psreload").executes(PsCommands::reindex));
+        d.register(Commands.literal("psreindex").executes(PsCommands::reindex));
+
+        // ===== 便捷指令 =====
+        d.register(Commands.literal("fly").requires(s -> s.hasPermission(OP)).executes(PsCommands::fly));
+
+        d.register(
+            Commands.literal("flyspeed")
+                .requires(s -> s.hasPermission(OP))
+                .then(
+                    Commands.argument("倍数", FloatArgumentType.floatArg(0.1F, 50F))
+                        .executes(ctx -> flySpeed(ctx.getSource(), FloatArgumentType.getFloat(ctx, "倍数")))));
+
+        d.register(Commands.literal("god").requires(s -> s.hasPermission(OP)).executes(PsCommands::god));
+
+        d.register(
+            Commands.literal("repair")
+                .requires(s -> s.hasPermission(OP))
+                .executes(ctx -> repairHeld(ctx.getSource()))
+                .then(Commands.literal("all").executes(ctx -> repairAll(ctx.getSource())))
+                .then(Commands.literal("eternal").executes(ctx -> toggleUnbreakable(ctx.getSource()))));
+
+        d.register(
+            Commands.literal("setcount")
+                .requires(s -> s.hasPermission(OP))
+                .then(
+                    Commands.argument("数量", IntegerArgumentType.integer(1, 127))
+                        .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
+    }
+
+    private static void msg(CommandSourceStack src, String text, ChatFormatting color) {
+        src.sendSuccess(() -> Component.literal(text).withStyle(color), false);
+    }
+
+    // ===== 仓库 =====
+
+    private static int reindex(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        int[] r = StorageService.reindex(p);
+        msg(ctx.getSource(), "搜索索引重建完成: " + r[0] + " 项已更新" + (r[1] > 0 ? ", " + r[1] + " 项跳过" : ""),
+            ChatFormatting.GREEN);
+        return 1;
+    }
+
+    // ===== 便捷 =====
+
+    private static int fly(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        Abilities a = p.getAbilities();
+        a.mayfly = !a.mayfly;
+        if (!a.mayfly) a.flying = false;
+        p.onUpdateAbilities();
+        msg(ctx.getSource(), "飞行: " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.RED);
+        return 1;
+    }
+
+    private static int flySpeed(CommandSourceStack src, float mult)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        p.getAbilities().setFlyingSpeed(0.05F * mult); // 0.05 是原版默认飞行速度
+        p.onUpdateAbilities();
+        msg(src, "飞行速度: " + mult + " 倍", ChatFormatting.GREEN);
+        return 1;
+    }
+
+    private static int god(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        boolean on = !GodHandler.isGod(p);
+        GodHandler.setGod(p, on);
+        msg(ctx.getSource(), "无敌: " + (on ? "开" : "关"), on ? ChatFormatting.GREEN : ChatFormatting.RED);
+        return 1;
+    }
+
+    private static int repairHeld(CommandSourceStack src) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) {
+            msg(src, "手里没拿物品", ChatFormatting.RED);
+            return 0;
+        }
+        if (!held.isDamageableItem()) {
+            msg(src, "该物品没有耐久, 无需修复", ChatFormatting.GRAY);
+            return 0;
+        }
+        if (held.getDamageValue() == 0) {
+            msg(src, "手中物品耐久已满", ChatFormatting.GRAY);
+            return 0;
+        }
+        held.setDamageValue(0);
+        p.inventoryMenu.broadcastChanges();
+        msg(src, "已修复手中物品", ChatFormatting.GREEN);
+        return 1;
+    }
+
+    private static int repairAll(CommandSourceStack src) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        int count = 0;
+        for (ItemStack st : p.getInventory().items) count += repairOne(st);
+        for (ItemStack st : p.getInventory().armor) count += repairOne(st);
+        for (ItemStack st : p.getInventory().offhand) count += repairOne(st);
+        p.inventoryMenu.broadcastChanges();
+        final int n = count;
+        src.sendSuccess(() -> Component.literal("已修复 " + n + " 件装备").withStyle(ChatFormatting.GREEN), false);
+        return count;
+    }
+
+    private static int repairOne(ItemStack st) {
+        if (st.isEmpty() || !st.isDamageableItem() || st.getDamageValue() == 0) return 0;
+        st.setDamageValue(0);
+        return 1;
+    }
+
+    private static int toggleUnbreakable(CommandSourceStack src)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) {
+            msg(src, "手里没拿物品", ChatFormatting.RED);
+            return 0;
+        }
+        CompoundTag tag = held.getOrCreateTag();
+        if (tag.getBoolean("Unbreakable")) {
+            tag.remove("Unbreakable");
+            msg(src, "已取消不可破坏", ChatFormatting.YELLOW);
+        } else {
+            tag.putBoolean("Unbreakable", true);
+            held.setDamageValue(0);
+            msg(src, "已设为不可破坏(永久耐久)", ChatFormatting.AQUA);
+        }
+        p.inventoryMenu.broadcastChanges();
+        return 1;
+    }
+
+    private static int setCount(CommandSourceStack src, int n)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) {
+            msg(src, "手里没拿物品", ChatFormatting.RED);
+            return 0;
+        }
+        // 上限只能到 127: 1.20.1 的物品栈在网络上把数量写成一个字节, 再大客户端就显示错了
+        held.setCount(n);
+        p.inventoryMenu.broadcastChanges();
+        msg(src, "已把手中物品数量改为 " + n, ChatFormatting.GREEN);
+        return 1;
+    }
+}

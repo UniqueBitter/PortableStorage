@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "${loaderVersionRange}"
+license = "${modLicense}"
+
+# CustomNPCs 集成靠这份 mixin 配置。defaultRequire=0 + @Pseudo, 所以没装 CNPC 时它只是静默不生效。
+[[mixins]]
+config = "portablestorage.mixins.json"
+
+[[mods]]
+modId = "${modId}"
+version = "${modVersion}"
+displayName = "${modName}"
+authors = "${modAuthors}"
+description = '''随身大仓库: 无限容量、拼音搜索、标签分类、一键收纳。快捷键 B 打开, 不占任何物品栏。'''
+
+[[dependencies.${modId}]]
+modId = "forge"
+mandatory = true
+versionRange = "${forgeVersionRange}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${modId}]]
+modId = "minecraft"
+mandatory = true
+versionRange = "${minecraftVersionRange}"
+ordering = "NONE"
+side = "BOTH"
