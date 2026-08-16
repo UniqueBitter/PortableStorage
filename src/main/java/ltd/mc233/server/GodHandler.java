@@ -7,9 +7,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import ltd.mc233.core.StorageService;
@@ -34,11 +35,21 @@ public final class GodHandler {
         if (event.getEntity() instanceof ServerPlayer sp && isGod(sp)) event.setCanceled(true);
     }
 
-    /** 无敌的人打别人 = 秒杀: 伤害拉到目标血上限 +1(这一步已过护甲/抗性, 直接扣血)。 */
+    /**
+     * 无敌的人打别人 = 秒杀。
+     * <p>
+     * 必须钩 {@link LivingDamageEvent} 而不是 LivingHurtEvent —— 1.20.1 里 LivingHurtEvent 在
+     * <b>护甲/抗性削减之前</b>触发, 在那儿设多大的伤害都还会被护甲按比例砍掉一截, 于是高护甲的怪
+     * 砍不死、剩一点血。LivingDamageEvent 是最后一道, 它的返回值直接拿去扣血。
+     * <p>
+     * (1.7.10 的 LivingHurtEvent 是在护甲之后触发的, 所以老代码那样写没问题 —— 这是两版的语义差别。)
+     */
     @SubscribeEvent
-    public static void onHurt(LivingHurtEvent event) {
+    public static void onDamage(LivingDamageEvent event) {
         if (event.getSource().getEntity() instanceof ServerPlayer sp && isGod(sp)) {
-            event.setAmount(event.getEntity().getMaxHealth() + 1.0F);
+            LivingEntity target = event.getEntity();
+            // 加上护盾值: 吸收护盾在这一步之前已经扣过, 但多给一点没坏处
+            event.setAmount(target.getMaxHealth() + target.getAbsorptionAmount() + 1.0F);
         }
     }
 
