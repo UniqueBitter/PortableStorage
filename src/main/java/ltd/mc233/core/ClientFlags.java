@@ -13,6 +13,6 @@ public final class ClientFlags {
 
     private ClientFlags() {}
 
-    /** 挖掘档位(/instabreak): 0=关, 1=快速(受控), 2=瞬破。仅客户端读, 由服务端下发的同步包写。 */
-    public static volatile int breakMode;
+    /** 挖掘加速倍数(/minespeed); 0 = 关。仅客户端读, 由服务端下发的同步包写。 */
+    public static volatile int mineSpeed;
 }

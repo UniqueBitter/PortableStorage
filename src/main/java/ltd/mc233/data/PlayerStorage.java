@@ -57,8 +57,10 @@ public final class PlayerStorage {
     private int magnetMode;
     /** /god 无敌。 */
     private boolean god;
-    /** /instabreak 挖掘档位: 0=关, 1=快速(受控, 约创造模式速度), 2=瞬破(无冷却)。 */
-    private int breakMode;
+    /** /minespeed 挖掘加速开关。 */
+    private boolean mineSpeedOn;
+    /** /minespeed 倍数。和开关分开存, 关掉再开还是上次那个倍数。 */
+    private int mineSpeed = 5;
     /** /aura 杀怪光环开关。 */
     private boolean auraOn;
     /**
@@ -293,12 +295,20 @@ public final class PlayerStorage {
         god = v;
     }
 
-    public int breakMode() {
-        return breakMode;
+    public boolean mineSpeedOn() {
+        return mineSpeedOn;
     }
 
-    public void setBreakMode(int mode) {
-        breakMode = (mode < 0 || mode > 2) ? 0 : mode;
+    public void setMineSpeedOn(boolean on) {
+        mineSpeedOn = on;
+    }
+
+    public int mineSpeed() {
+        return mineSpeed;
+    }
+
+    public void setMineSpeed(int multiplier) {
+        mineSpeed = Math.max(2, Math.min(50, multiplier));
     }
 
     public boolean auraOn() {
@@ -331,7 +341,8 @@ public final class PlayerStorage {
         tag.putInt("SortMode", sortMode);
         tag.putInt("MagnetMode", magnetMode);
         tag.putBoolean("God", god);
-        tag.putInt("BreakMode", breakMode);
+        tag.putBoolean("MineSpeedOn", mineSpeedOn);
+        tag.putInt("MineSpeed", mineSpeed);
         tag.putBoolean("AuraOn", auraOn);
         tag.putInt("AuraRadius", auraRadius);
 
@@ -363,7 +374,10 @@ public final class PlayerStorage {
         s.magnetMode = tag.getInt("MagnetMode");
         s.god = tag.getBoolean("God");
         // 早先是个 boolean(只有开/关), 老存档读成"快速"档
-        s.breakMode = tag.contains("BreakMode") ? tag.getInt("BreakMode") : (tag.getBoolean("InstaBreak") ? 1 : 0);
+        // 早先存的是"挖掘档位"(0关/1快/2瞬破), 现在换成倍速。老存档只取"开着没"这一位。
+        s.mineSpeedOn = tag.contains("MineSpeedOn") ? tag.getBoolean("MineSpeedOn")
+            : (tag.getInt("BreakMode") > 0 || tag.getBoolean("InstaBreak"));
+        if (tag.contains("MineSpeed")) s.setMineSpeed(tag.getInt("MineSpeed"));
         // 早先半径为 0 就代表关; 现在开关单独存, 老存档按"半径>0 即开着"读
         int savedRadius = tag.getInt("AuraRadius");
         s.auraOn = tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0;

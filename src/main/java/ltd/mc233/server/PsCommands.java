@@ -51,21 +51,25 @@ public final class PsCommands {
 
         d.register(Commands.literal("god").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::god));
 
-        // 无参 = 在 关 ↔ 快速 之间切; 想要没冷却的瞬破得显式写 insta。
-        for (String name : new String[] { "instabreak", "insta" }) {
+        // 无参 = 开关切换(倍数保持上次设的); 带数字 = 设倍数并开启。
+        // instabreak/insta 是老名字, 留着当别名, 免得改了手感肌肉记忆。
+        for (String name : new String[] { "minespeed", "instabreak", "insta" }) {
             d.register(
                 Commands.literal(name)
                     .requires(s -> s.hasPermission(LEVEL))
-                    .executes(ctx -> toggleBreakMode(ctx.getSource()))
+                    .executes(ctx -> {
+                        ServerPlayer p = ctx.getSource().getPlayerOrException();
+                        return setMineSpeed(ctx.getSource(), !StorageService.storage(p).mineSpeedOn(), -1);
+                    })
+                    .then(Commands.literal("off").executes(ctx -> setMineSpeed(ctx.getSource(), false, -1)))
+                    .then(Commands.literal("on").executes(ctx -> setMineSpeed(ctx.getSource(), true, -1)))
                     .then(
-                        Commands.literal("off")
-                            .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.OFF)))
-                    .then(
-                        Commands.literal("fast")
-                            .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.FAST)))
-                    .then(
-                        Commands.literal("insta")
-                            .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.INSTANT))));
+                        Commands.argument("倍数", IntegerArgumentType.integer(2, 50))
+                            .executes(
+                                ctx -> setMineSpeed(
+                                    ctx.getSource(),
+                                    true,
+                                    IntegerArgumentType.getInteger(ctx, "倍数")))));
         }
 
         // 无参 = 开关切换(半径保持上次设的); 带数字 = 设半径并开启。
@@ -144,23 +148,16 @@ public final class PsCommands {
         return 1;
     }
 
-    private static int toggleBreakMode(CommandSourceStack src)
+    /** multiplier 传 -1 表示"沿用上次设的倍数"。 */
+    private static int setMineSpeed(CommandSourceStack src, boolean on, int multiplier)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
-        // 无参切换只在 关 ↔ 快速 之间来回, 不会把人甩进瞬破档
-        int next = StorageService.storage(p).breakMode() == InstaBreakHandler.OFF ? InstaBreakHandler.FAST
-            : InstaBreakHandler.OFF;
-        return setBreakMode(src, next);
-    }
-
-    private static int setBreakMode(CommandSourceStack src, int mode)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        ServerPlayer p = src.getPlayerOrException();
-        StorageService.storage(p).setBreakMode(mode);
+        if (multiplier > 0) StorageService.storage(p).setMineSpeed(multiplier);
+        StorageService.storage(p).setMineSpeedOn(on);
         StorageService.data(p).setDirty();
-        InstaBreakHandler.sync(p); // 客户端也得知道, 否则它那边的破坏进度还是按原速走
-        msg(src, "快速挖掘: " + InstaBreakHandler.label(mode),
-            mode == InstaBreakHandler.OFF ? ChatFormatting.RED : ChatFormatting.GREEN);
+        InstaBreakHandler.sync(p); // 客户端也得知道, 否则两端算的破坏进度对不上
+        msg(src, "挖掘加速: " + InstaBreakHandler.label(on, StorageService.storage(p).mineSpeed()),
+            on ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
 
