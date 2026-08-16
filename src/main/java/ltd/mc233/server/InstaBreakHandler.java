@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import ltd.mc233.core.ClientFlags;
@@ -31,16 +32,33 @@ public final class InstaBreakHandler {
     public static final int INSTANT = 2;
 
     /**
-     * FAST 档两次破坏之间的最小间隔(tick)。5 tick = 每秒 4 个, 和创造模式一个节奏。
+     * FAST 档按住不放时两次破坏之间的间隔(tick)。5 = 原版创造模式的 destroyDelay, 每秒 4 个。
      * <p>
-     * 不这么限的话: 原版在破坏进度一 tick 就 ≥1 时走的是 startDestroyBlock 那条路径, 它<b>不设冷却</b>,
-     * 于是按住鼠标每 tick 拆一个(20 个/秒) —— 想挖一格结果一路钻进去五格。
+     * 创造模式的手感由两条规则合成, 这里照抄:
+     * <ol>
+     * <li><b>每次新按下鼠标都是瞬破</b> —— 创造的 startDestroyBlock 直接拆掉, 不看任何冷却;
+     * <li><b>只有按住不放才限速</b> —— 冷却只拦 continueDestroyBlock 那条路。
+     * </ol>
+     * 少了第 1 条就会"有时秒有时不秒", 手感发飘; 少了第 2 条按住鼠标就一路往里钻。
      */
     private static final long FAST_COOLDOWN_TICKS = 5;
 
     // 冷却只在客户端算(见 onBreakSpeed 的注释), 所以这两个字段在专用服务端上永远不会被碰。
     private static BlockPos lastBrokenPos;
     private static long lastBrokenTick = Long.MIN_VALUE;
+
+    /**
+     * 每次<b>新按下</b>鼠标左键就清掉冷却, 于是这一下必定瞬破 —— 对齐创造模式:
+     * 它的冷却只拦"按住"的那条路径, 拦不到点击。
+     */
+    @SubscribeEvent
+    public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (!event.getEntity().level().isClientSide) return;
+        if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START) {
+            lastBrokenTick = Long.MIN_VALUE;
+            lastBrokenPos = null;
+        }
+    }
 
     /** 当前档位: 服务端读存档, 客户端读服务端下发的镜像。 */
     private static int modeOf(Player player) {
@@ -75,8 +93,13 @@ public final class InstaBreakHandler {
             event.setNewSpeed(Float.MAX_VALUE);
             return;
         }
-        // 换了一格但冷却没过 → 这一 tick 不提速, 于是按住鼠标不会顺着往里钻
-        if (now - lastBrokenTick < FAST_COOLDOWN_TICKS) return;
+        // 换了一格但冷却没过 → 把速度压成 0, 而不是"不管它"。
+        // 压成 0 的关键在于破坏进度一点都不涨, 于是这几 tick 里方块<b>不会出现裂纹</b> ——
+        // 创造模式就是这样: 要么整块没了, 要么什么都没发生, 从不显示挖到一半。
+        if (now - lastBrokenTick < FAST_COOLDOWN_TICKS) {
+            event.setNewSpeed(0.0F);
+            return;
+        }
 
         lastBrokenPos = pos;
         lastBrokenTick = now;
