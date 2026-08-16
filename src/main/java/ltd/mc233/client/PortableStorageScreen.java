@@ -94,6 +94,13 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     private int dragRow = -1; // 拖动中客户端预测的行, 让滑块跟手不回弹
     private long lastScrollMs;
     private long lastTypeMs;
+    /**
+     * 刚本地切过收纳模式的时刻。在这之后的一小段时间里不采信服务端回包里的 stackMatch ——
+     * 切换之前就已经发出去的那些分页请求, 回来时带的还是旧值, 会把按钮闪回去。
+     */
+    private long stackModeTouchedMs;
+    /** 同理: 刚中键锁/解锁过某格, 短时间内不采信回包里的 lockMask。 */
+    private long lockMaskTouchedMs;
 
     private EditBox renameField;
     private int renamingTab; // 0=没在编辑; >=1=正在编辑的标签 id
@@ -250,9 +257,10 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         this.ids = p.ids();
         this.protos = p.protos();
         this.counts = p.counts();
-        this.lockMask = p.lockMask();
+        if (System.currentTimeMillis() - this.lockMaskTouchedMs > 500) this.lockMask = p.lockMask();
         this.restockOn = p.restock();
-        stackMode = p.stackMatch();
+        // 刚本地翻过就先不采信: 这一包可能是切换之前发出去的请求的回音, 带的是旧值
+        if (System.currentTimeMillis() - this.stackModeTouchedMs > 500) stackMode = p.stackMatch();
         this.curTab = p.curTab();
         if (p.curTab() <= 0) allMode = p.curTab(); // 停在"全部/未分类"时同步子模式偏好
         this.tabIds = p.tabIds();
@@ -520,18 +528,27 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
         if (handleTabColumnClick(mx, my, button)) return true;
 
-        // 右键收纳按钮 = 切换收纳模式(服务端持久化, 回包刷新按钮)
+        // 右键收纳按钮 = 切换收纳模式。本地先翻(乐观更新), 再发包让服务端持久化。
+        // 不这么做的话按钮要等一个网络往返才变色, 而旁边四个按钮都是点了就变, 独它慢半拍。
         if (button == 1 && this.stackBtn != null && this.stackBtn.isOver(mx, my)) {
+            stackMode = !stackMode;
+            this.stackModeTouchedMs = System.currentTimeMillis();
+            updateButtons();
             sendGridAction(StorageActionMsg.TOGGLE_STACK_MODE, 0L);
             playClick();
             return true;
         }
 
-        // 中键 = 锁定/解锁鼠标下的背包格
+        // 中键 = 锁定/解锁鼠标下的背包格。同样本地先翻, 锁标记立刻出现/消失。
         if (button == 2) {
             Slot s = slotUnderMouse(mx, my);
             if (s != null) {
-                PsNetwork.toServer(new LockSlotMsg(s.getSlotIndex()));
+                int slot = s.getSlotIndex();
+                if (slot >= 0 && slot < 64) {
+                    this.lockMask ^= 1L << slot;
+                    this.lockMaskTouchedMs = System.currentTimeMillis();
+                }
+                PsNetwork.toServer(new LockSlotMsg(slot));
                 return true;
             }
         }
