@@ -23,12 +23,26 @@ public final class InstaBreakHandler {
 
     private InstaBreakHandler() {}
 
+    /** 开关状态: 服务端读存档, 客户端读服务端下发的镜像。 */
+    private static boolean isOn(Player player) {
+        return (player instanceof ServerPlayer sp) ? StorageService.storage(sp).instaBreak() : ClientFlags.instaBreak;
+    }
+
     @SubscribeEvent
     public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
-        Player player = event.getEntity();
-        boolean on = (player instanceof ServerPlayer sp) ? StorageService.storage(sp).instaBreak()
-            : ClientFlags.instaBreak;
-        if (on) event.setNewSpeed(Float.MAX_VALUE);
+        if (isOn(event.getEntity())) event.setNewSpeed(Float.MAX_VALUE);
+    }
+
+    /**
+     * 让秒破出来的方块照常掉落。
+     * <p>
+     * 挖得快和掉不掉东西是<b>两回事</b>: 原版另有一道"手里这件算不算对的工具"的判定
+     * (isCorrectToolForDrops), 空手挖石头、木镐挖铁矿都过不了这道, 于是挖碎了什么也不掉。
+     * 只提速不管这个, 就成了"秒破 + 白挖"。这里直接判定为可收获。
+     */
+    @SubscribeEvent
+    public static void onHarvestCheck(PlayerEvent.HarvestCheck event) {
+        if (isOn(event.getEntity())) event.setCanHarvest(true);
     }
 
     // ===== 状态同步 =====
