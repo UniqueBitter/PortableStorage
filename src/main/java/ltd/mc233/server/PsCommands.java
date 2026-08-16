@@ -64,7 +64,7 @@ public final class PsCommands {
                     .then(Commands.literal("off").executes(ctx -> setMineSpeed(ctx.getSource(), false, -1)))
                     .then(Commands.literal("on").executes(ctx -> setMineSpeed(ctx.getSource(), true, -1)))
                     .then(
-                        Commands.argument("倍数", IntegerArgumentType.integer(2, 50))
+                        Commands.argument("倍数", IntegerArgumentType.integer(1, 10000))
                             .executes(
                                 ctx -> setMineSpeed(
                                     ctx.getSource(),
@@ -156,7 +156,7 @@ public final class PsCommands {
         StorageService.storage(p).setMineSpeedOn(on);
         StorageService.data(p).setDirty();
         InstaBreakHandler.sync(p); // 客户端也得知道, 否则两端算的破坏进度对不上
-        msg(src, "挖掘加速: " + InstaBreakHandler.label(on, StorageService.storage(p).mineSpeed()),
+        msg(src, "挖掘: " + InstaBreakHandler.label(on, StorageService.storage(p).mineSpeed()),
             on ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
@@ -168,8 +168,7 @@ public final class PsCommands {
         if (radius > 0) StorageService.storage(p).setAuraRadius(radius);
         StorageService.storage(p).setAuraOn(on);
         StorageService.data(p).setDirty();
-        int now = StorageService.storage(p).auraRadius();
-        msg(src, on ? "杀怪光环: 开 (半径 " + now + " 格)" : "杀怪光环: 关 (半径 " + now + " 格已记住)",
+        msg(src, on ? "光环: " + StorageService.storage(p).auraRadius() + " 格" : "光环: 关",
             on ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }

@@ -308,7 +308,9 @@ public final class PlayerStorage {
     }
 
     public void setMineSpeed(int multiplier) {
-        mineSpeed = Math.max(2, Math.min(50, multiplier));
+        // 上不封顶到 10000 纯粹是防手滑输个天文数字; 实际效果早就被
+        // InstaBreakHandler 的单 tick 进度上限截住了, 再大也只是"顶到最快"。
+        mineSpeed = Math.max(1, Math.min(10000, multiplier));
     }
 
     public boolean auraOn() {

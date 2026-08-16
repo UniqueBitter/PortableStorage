@@ -102,6 +102,6 @@ public final class InstaBreakHandler {
     }
 
     public static String label(boolean on, int multiplier) {
-        return on ? "开 (" + multiplier + " 倍, 空手也能挖出掉落物)" : "关";
+        return on ? multiplier + " 倍" : "关";
     }
 }
