@@ -68,6 +68,13 @@ public final class PsNetwork {
             Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(
             id++,
+            PickFromStorageMsg.class,
+            PickFromStorageMsg::encode,
+            PickFromStorageMsg::decode,
+            PickFromStorageMsg::handle,
+            Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(
+            id++,
             PageResultMsg.class,
             PageResultMsg::encode,
             PageResultMsg::decode,

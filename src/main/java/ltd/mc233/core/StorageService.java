@@ -10,8 +10,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 import ltd.mc233.PortableStorage;
@@ -205,6 +207,51 @@ public final class StorageService {
         player.getInventory().add(give);
         if (!give.isEmpty()) deposit(player, give); // 没塞下的退回去
         player.containerMenu.broadcastChanges();
+    }
+
+    /**
+     * 中键取方块: 从仓库掏一组 wanted 到快捷栏并选中它。
+     * <p>
+     * 只在背包里确实没有时才会走到这里(客户端已经判过, 有的话原版自己会换到快捷栏)。
+     */
+    public static void pickFromStorage(ServerPlayer player, ItemStack wanted) {
+        if (wanted.isEmpty()) return;
+        PlayerStorage s = storage(player);
+        StorageEntry e = s.byKey(StackKey.of(wanted));
+        if (e == null) return; // 仓库里也没有 → 什么都不做, 跟原版"翻不到就没反应"一致
+
+        long took = s.extract(e.id(), e.proto().getMaxStackSize());
+        if (took <= 0) return;
+        data(player).setDirty();
+
+        ItemStack give = e.stackOf((int) took);
+        Inventory inv = player.getInventory();
+
+        int slot = firstEmptyHotbarSlot(inv);
+        if (slot < 0) {
+            // 快捷栏满了: 占用当前选中格, 被挤掉的先塞背包, 背包也满就退回仓库(绝不丢)
+            slot = inv.selected;
+            ItemStack displaced = inv.getItem(slot);
+            inv.setItem(slot, ItemStack.EMPTY);
+            if (!displaced.isEmpty()) {
+                inv.add(displaced);
+                if (!displaced.isEmpty()) deposit(player, displaced);
+            }
+        }
+        inv.setItem(slot, give);
+        inv.selected = slot;
+
+        // 选中格是服务端改的, 得主动告诉客户端, 否则它手上还举着原来那件
+        player.connection.send(new ClientboundSetCarriedItemPacket(slot));
+        inv.setChanged();
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    private static int firstEmptyHotbarSlot(Inventory inv) {
+        for (int i = 0; i < 9; i++) {
+            if (inv.getItem(i).isEmpty()) return i;
+        }
+        return -1;
     }
 
     // ===== 收纳 =====

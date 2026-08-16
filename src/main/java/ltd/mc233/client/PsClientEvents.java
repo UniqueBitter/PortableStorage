@@ -5,7 +5,12 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -15,6 +20,7 @@ import net.minecraftforge.fml.common.Mod;
 
 import ltd.mc233.PortableStorage;
 import ltd.mc233.PsConfig;
+import ltd.mc233.net.PickFromStorageMsg;
 import ltd.mc233.net.PsActionMsg;
 import ltd.mc233.net.PsNetwork;
 
@@ -37,6 +43,37 @@ public final class PsClientEvents {
         while (PsClient.OPEN.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.OPEN));
         while (PsClient.MAGNET.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.CYCLE_MAGNET));
         while (PsClient.DEPOSIT_ALL.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.DEPOSIT_ALL));
+
+        // 中键取方块。这里用 isDown() 自己判上升沿, 而不是 consumeClick() ——
+        // consumeClick 会把这一下吃掉, 原版就收不到、"背包里有就换到快捷栏"那套逻辑会失效。
+        boolean pickDown = mc.options.keyPickItem.isDown();
+        if (pickDown && !pickWasDown) tryPickFromStorage(mc);
+        pickWasDown = pickDown;
+    }
+
+    private static boolean pickWasDown;
+
+    /**
+     * 中键指着一个方块时: 背包里没有, 就从随身仓库掏一组出来。
+     * <p>
+     * 背包里<b>有</b>的情况不插手 —— 那是原版自己的活(把它换到快捷栏), 我们再掺一脚只会打架。
+     * 创造模式也不插手, 原版本来就直接给。
+     */
+    private static void tryPickFromStorage(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return;
+        if (mc.player.isCreative()) return;
+        if (!(mc.hitResult instanceof BlockHitResult hit) || mc.hitResult.getType() != HitResult.Type.BLOCK) return;
+
+        BlockPos pos = hit.getBlockPos();
+        BlockState state = mc.level.getBlockState(pos);
+        if (state.isAir()) return;
+
+        // 用原版那套"这个方块对应哪件物品"的规则, 台阶/作物/含水方块之类的特例才不会取错
+        ItemStack wanted = state.getCloneItemStack(hit, mc.level, pos, mc.player);
+        if (wanted.isEmpty()) return;
+        if (mc.player.getInventory().findSlotMatchingItem(wanted) != -1) return; // 背包里有 → 交给原版
+
+        PsNetwork.toServer(new PickFromStorageMsg(wanted));
     }
 
     /**
