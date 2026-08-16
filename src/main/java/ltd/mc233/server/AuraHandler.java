@@ -62,8 +62,8 @@ public final class AuraHandler {
         if (event.phase != TickEvent.Phase.END) return;
         if (!(event.player instanceof ServerPlayer player)) return;
 
+        if (!StorageService.storage(player).auraOn()) return;
         int radius = StorageService.storage(player).auraRadius();
-        if (radius <= 0) return;
         if (!player.isAlive() || player.isSpectator()) return;
         if (player.tickCount % SCAN_INTERVAL != 0) return;
 

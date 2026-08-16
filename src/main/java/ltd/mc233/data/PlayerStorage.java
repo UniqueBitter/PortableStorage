@@ -59,8 +59,13 @@ public final class PlayerStorage {
     private boolean god;
     /** /instabreak 挖掘档位: 0=关, 1=快速(受控, 约创造模式速度), 2=瞬破(无冷却)。 */
     private int breakMode;
-    /** /aura 杀怪光环半径(格); 0 = 关。半径本身就当开关用, 省一个字段。 */
-    private int auraRadius;
+    /** /aura 杀怪光环开关。 */
+    private boolean auraOn;
+    /**
+     * /aura 半径(格)。和开关分开存, 所以关掉再开还是上次那个半径, 不会被重置回默认值。
+     * 上限 128: 再大也没意义 —— 超出模拟距离的实体压根没加载, 查了也是空。
+     */
+    private int auraRadius = 10;
 
     // ===== 物品 =====
 
@@ -296,12 +301,20 @@ public final class PlayerStorage {
         breakMode = (mode < 0 || mode > 2) ? 0 : mode;
     }
 
+    public boolean auraOn() {
+        return auraOn;
+    }
+
+    public void setAuraOn(boolean on) {
+        auraOn = on;
+    }
+
     public int auraRadius() {
         return auraRadius;
     }
 
     public void setAuraRadius(int radius) {
-        auraRadius = Math.max(0, Math.min(32, radius));
+        auraRadius = Math.max(1, Math.min(128, radius));
     }
 
     // ===== 存档 =====
@@ -319,6 +332,7 @@ public final class PlayerStorage {
         tag.putInt("MagnetMode", magnetMode);
         tag.putBoolean("God", god);
         tag.putInt("BreakMode", breakMode);
+        tag.putBoolean("AuraOn", auraOn);
         tag.putInt("AuraRadius", auraRadius);
 
         ListTag tabList = new ListTag();
@@ -350,7 +364,10 @@ public final class PlayerStorage {
         s.god = tag.getBoolean("God");
         // 早先是个 boolean(只有开/关), 老存档读成"快速"档
         s.breakMode = tag.contains("BreakMode") ? tag.getInt("BreakMode") : (tag.getBoolean("InstaBreak") ? 1 : 0);
-        s.auraRadius = tag.getInt("AuraRadius");
+        // 早先半径为 0 就代表关; 现在开关单独存, 老存档按"半径>0 即开着"读
+        int savedRadius = tag.getInt("AuraRadius");
+        s.auraOn = tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0;
+        if (savedRadius > 0) s.setAuraRadius(savedRadius);
 
         ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);
         for (int i = 0; i < tabList.size(); i++) {

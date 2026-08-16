@@ -68,18 +68,20 @@ public final class PsCommands {
                             .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.INSTANT))));
         }
 
-        // 无参 = 在 关 ↔ 默认半径 之间切; 带数字 = 设半径并开启。
+        // 无参 = 开关切换(半径保持上次设的); 带数字 = 设半径并开启。
         d.register(
             Commands.literal("aura")
                 .requires(s -> s.hasPermission(LEVEL))
                 .executes(ctx -> {
-                    int cur = StorageService.storage(ctx.getSource().getPlayerOrException()).auraRadius();
-                    return setAura(ctx.getSource(), cur > 0 ? 0 : AuraHandler.DEFAULT_RADIUS);
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    return setAura(ctx.getSource(), !StorageService.storage(p).auraOn(), -1);
                 })
-                .then(Commands.literal("off").executes(ctx -> setAura(ctx.getSource(), 0)))
+                .then(Commands.literal("off").executes(ctx -> setAura(ctx.getSource(), false, -1)))
+                .then(Commands.literal("on").executes(ctx -> setAura(ctx.getSource(), true, -1)))
                 .then(
-                    Commands.argument("半径", IntegerArgumentType.integer(1, 32))
-                        .executes(ctx -> setAura(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "半径")))));
+                    Commands.argument("半径", IntegerArgumentType.integer(1, 128))
+                        .executes(
+                            ctx -> setAura(ctx.getSource(), true, IntegerArgumentType.getInteger(ctx, "半径")))));
 
         d.register(
             Commands.literal("repair")
@@ -162,14 +164,16 @@ public final class PsCommands {
         return 1;
     }
 
-    private static int setAura(CommandSourceStack src, int radius)
+    /** radius 传 -1 表示"沿用上次设的半径"。 */
+    private static int setAura(CommandSourceStack src, boolean on, int radius)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
-        StorageService.storage(p).setAuraRadius(radius);
+        if (radius > 0) StorageService.storage(p).setAuraRadius(radius);
+        StorageService.storage(p).setAuraOn(on);
         StorageService.data(p).setDirty();
         int now = StorageService.storage(p).auraRadius();
-        msg(src, now > 0 ? "杀怪光环: 开 (半径 " + now + " 格, 只杀敌对生物)" : "杀怪光环: 关",
-            now > 0 ? ChatFormatting.GREEN : ChatFormatting.RED);
+        msg(src, on ? "杀怪光环: 开 (半径 " + now + " 格)" : "杀怪光环: 关 (半径 " + now + " 格已记住)",
+            on ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
 
