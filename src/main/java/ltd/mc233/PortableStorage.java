@@ -20,6 +20,7 @@ import net.minecraftforge.registries.RegistryObject;
 import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.PsNetwork;
 import ltd.mc233.server.GodHandler;
+import ltd.mc233.server.InstaBreakHandler;
 import ltd.mc233.server.MagnetHandler;
 import ltd.mc233.server.PsCommands;
 import ltd.mc233.server.RestockHandler;
@@ -60,5 +61,6 @@ public final class PortableStorage {
         forgeBus.register(GodHandler.class);
         forgeBus.register(MagnetHandler.class);
         forgeBus.register(RestockHandler.class);
+        forgeBus.register(InstaBreakHandler.class); // 两端都要挂: 挖掘速度客户端也得算
     }
 }

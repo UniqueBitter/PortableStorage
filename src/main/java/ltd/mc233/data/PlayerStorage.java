@@ -57,6 +57,8 @@ public final class PlayerStorage {
     private int magnetMode;
     /** /god 无敌。 */
     private boolean god;
+    /** /instabreak 秒破方块。 */
+    private boolean instaBreak;
 
     // ===== 物品 =====
 
@@ -284,6 +286,14 @@ public final class PlayerStorage {
         god = v;
     }
 
+    public boolean instaBreak() {
+        return instaBreak;
+    }
+
+    public void setInstaBreak(boolean v) {
+        instaBreak = v;
+    }
+
     // ===== 存档 =====
 
     public CompoundTag save() {
@@ -298,6 +308,7 @@ public final class PlayerStorage {
         tag.putInt("SortMode", sortMode);
         tag.putInt("MagnetMode", magnetMode);
         tag.putBoolean("God", god);
+        tag.putBoolean("InstaBreak", instaBreak);
 
         ListTag tabList = new ListTag();
         for (Tab t : tabs) {
@@ -326,6 +337,7 @@ public final class PlayerStorage {
         s.sortMode = tag.getInt("SortMode");
         s.magnetMode = tag.getInt("MagnetMode");
         s.god = tag.getBoolean("God");
+        s.instaBreak = tag.getBoolean("InstaBreak");
 
         ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);
         for (int i = 0; i < tabList.size(); i++) {

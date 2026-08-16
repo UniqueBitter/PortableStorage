@@ -90,6 +90,13 @@ public final class PsNetwork {
             Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(
             id++,
+            PlayerFlagsMsg.class,
+            PlayerFlagsMsg::encode,
+            PlayerFlagsMsg::decode,
+            PlayerFlagsMsg::handle,
+            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(
+            id++,
             TradeCountsMsg.Reply.class,
             TradeCountsMsg.Reply::encode,
             TradeCountsMsg.Reply::decode,
