@@ -1,9 +1,0 @@
-{
-  "required": false,
-  "minVersion": "0.8.5-GTNH",
-  "package": "ltd.mc233.mixin",
-  "refmap": "mixins.portablestorage.refmap.json",
-  "target": "@env(DEFAULT)",
-  "compatibilityLevel": "JAVA_8",
-  "mixins": ["MixinQuestItem", "MixinNoppesUtilPlayer", "MixinServerEventsHandler"]
-}
