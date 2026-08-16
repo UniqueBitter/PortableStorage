@@ -2,9 +2,8 @@ modLoader = "javafml"
 loaderVersion = "${loaderVersionRange}"
 license = "${modLicense}"
 
-# CustomNPCs 集成靠这份 mixin 配置。defaultRequire=0 + @Pseudo, 所以没装 CNPC 时它只是静默不生效。
-[[mixins]]
-config = "portablestorage.mixins.json"
+# 注意: mixin 配置不写在这里。Forge 1.20.1 不认 mods.toml 的 [[mixins]](那是 NeoForge/1.20.4+ 的写法),
+# 只认 jar 清单里的 MixinConfigs 属性 —— 见 build.gradle.kts 的 jar.manifest。
 
 [[mods]]
 modId = "${modId}"

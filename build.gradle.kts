@@ -61,6 +61,15 @@ val resourceProps = mapOf(
     "loaderVersionRange" to project.property("loaderVersionRange"),
 )
 
+// Forge 1.20.1 只认 jar 清单里的 MixinConfigs 属性来发现 mixin 配置。
+// mods.toml 里的 [[mixins]] 是 NeoForge / 1.20.4+ 才支持的写法, 47.x 会静默忽略 ——
+// 踩过这个坑: 配置从头到尾没被加载, 日志里连一行都不会有, 只表现为 mixin 不生效。
+tasks.named<Jar>("jar") {
+    manifest {
+        attributes("MixinConfigs" to "portablestorage.mixins.json")
+    }
+}
+
 tasks.named<ProcessResources>("processResources") {
     inputs.properties(resourceProps)
     // 必须显式指定 —— 否则 expand() 会用系统默认编码读写, 中文的 modDescription 会变成乱码

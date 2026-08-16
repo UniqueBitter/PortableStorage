@@ -36,6 +36,8 @@ public final class CnpcTradeOverlay {
 
     private static final long REFRESH_MS = 1000;
 
+    private static boolean requestLogged = false;
+
     /** 打开交易界面就问一次, 好让界面第一帧的"足够/缺少"判断就是对的。 */
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
@@ -63,7 +65,32 @@ public final class CnpcTradeOverlay {
     private static Object roleOf(Screen screen) {
         if (!CnpcCompat.loaded()) return null;
         if (!(screen instanceof AbstractContainerScreen<?> cs)) return null;
-        return CnpcCompat.traderRole(cs.getMenu());
+        Object role = CnpcCompat.traderRole(cs.getMenu());
+        debugOnce(cs, role);
+        return role;
+    }
+
+    private static boolean debugged = false;
+
+    /**
+     * 打开任意一个 CNPC 界面时把链路状态记一次日志。
+     * 集成一旦不生效, 光看游戏里的表现分不清是"没认出这是交易界面"还是"认出了但数字算错",
+     * 有这一行就能直接定位。只记一次, 不刷屏。
+     */
+    private static void debugOnce(AbstractContainerScreen<?> screen, Object role) {
+        if (debugged) return;
+        String menuClass = screen.getMenu().getClass().getName();
+        if (!menuClass.startsWith("noppes.")) return; // 只关心 CNPC 自己的界面
+        debugged = true;
+        Container currency = CnpcCompat.currencyInventory(role);
+        Container sold = CnpcCompat.soldInventory(role);
+        PortableStorage.LOG.info(
+            "[CNPC 集成] 界面={} 容器={} role={} 货币栏={} 商品栏={}",
+            screen.getClass().getName(),
+            menuClass,
+            role == null ? "没拿到" : role.getClass().getName(),
+            currency == null ? "没拿到" : currency.getContainerSize(),
+            sold == null ? "没拿到" : sold.getContainerSize());
     }
 
     /** 把这家商人用到的全部货币去重后发给服务端, 换回"背包+仓库各有多少"。 */
@@ -91,6 +118,10 @@ public final class CnpcTradeOverlay {
             if (!dup) uniq.add(st.copy());
         }
         if (uniq.isEmpty()) return;
+        if (!requestLogged) {
+            requestLogged = true;
+            PortableStorage.LOG.info("[CNPC 集成] 向服务端问了 {} 种货币的库存合计", uniq.size());
+        }
         PsNetwork.toServer(new TradeCountsMsg.Request(uniq, ignoreDamage, ignoreNBT));
     }
 
@@ -98,11 +129,10 @@ public final class CnpcTradeOverlay {
         Slot hovered = screen.getSlotUnderMouse();
         if (hovered == null || !hovered.hasItem()) return;
 
-        // 只在悬停"商品格"时显示。用格子在其所属容器里的下标判断, 而不是容器里的绝对槽位号 ——
-        // 后者依赖 CNPC 添加槽位的顺序, 那是它的内部实现, 改了就错。
         Container sold = CnpcCompat.soldInventory(role);
-        if (sold == null || hovered.container != sold) return;
-        int trade = hovered.getSlotIndex();
+        if (sold == null) return;
+        int trade = tradeIndexOf(sold, hovered);
+        if (trade < 0) return;
 
         Container currency = CnpcCompat.currencyInventory(role);
         if (currency == null) return;
@@ -120,6 +150,27 @@ public final class CnpcTradeOverlay {
             g.drawString(Minecraft.getInstance().font, line, 6, y, 0xFFFFFF, true);
             y += 10;
         }
+    }
+
+    /**
+     * 鼠标底下这一格是第几组交易; 不是商品格就返回 -1。
+     * <p>
+     * 不能用 {@code hovered.container == role.inventorySold} 这种恒等判断 —— CNPC 的容器实际挂的是
+     * 另一个对象(InventoryNpcTrader), 恒等永远为假, 覆盖层就永远不画。
+     * 改成: 先信任槽位下标(命中的话最省事), 对不上再按物品扫一遍。
+     */
+    private static int tradeIndexOf(Container sold, Slot hovered) {
+        ItemStack shown = hovered.getItem();
+        if (shown.isEmpty()) return -1;
+
+        int idx = hovered.getSlotIndex();
+        if (idx >= 0 && idx < sold.getContainerSize() && ItemStack.isSameItemSameTags(sold.getItem(idx), shown)) {
+            return idx;
+        }
+        for (int i = 0; i < sold.getContainerSize(); i++) {
+            if (ItemStack.isSameItemSameTags(sold.getItem(i), shown)) return i;
+        }
+        return -1; // 玩家背包格 / 货币格 都会落到这里
     }
 
     private static void addCurrencyLine(List<String> out, Container currency, int index, boolean ignoreDamage,
