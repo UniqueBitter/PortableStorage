@@ -23,8 +23,13 @@ public final class PsCommands {
 
     private PsCommands() {}
 
-    /** 作弊类指令要 OP(权限等级 2); 仓库维护类指令谁都能对自己用。 */
-    private static final int OP = 2;
+    /**
+     * 所有指令都是权限等级 0 —— 谁都能用, 且不要求存档开作弊。
+     * <p>
+     * 这是个自用 mod, 指令只作用于使用者本人(飞行/无敌/光环/挖掘都是每玩家独立的),
+     * 卡权限只会在单人没开作弊时把自己挡在外面。要收紧的话把这个数改成 2 就行。
+     */
+    private static final int LEVEL = 0;
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -35,22 +40,22 @@ public final class PsCommands {
         d.register(Commands.literal("psreindex").executes(PsCommands::reindex));
 
         // ===== 便捷指令 =====
-        d.register(Commands.literal("fly").requires(s -> s.hasPermission(OP)).executes(PsCommands::fly));
+        d.register(Commands.literal("fly").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::fly));
 
         d.register(
             Commands.literal("flyspeed")
-                .requires(s -> s.hasPermission(OP))
+                .requires(s -> s.hasPermission(LEVEL))
                 .then(
                     Commands.argument("倍数", FloatArgumentType.floatArg(0.1F, 50F))
                         .executes(ctx -> flySpeed(ctx.getSource(), FloatArgumentType.getFloat(ctx, "倍数")))));
 
-        d.register(Commands.literal("god").requires(s -> s.hasPermission(OP)).executes(PsCommands::god));
+        d.register(Commands.literal("god").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::god));
 
         // 无参 = 在 关 ↔ 快速 之间切; 想要没冷却的瞬破得显式写 insta。
         for (String name : new String[] { "instabreak", "insta" }) {
             d.register(
                 Commands.literal(name)
-                    .requires(s -> s.hasPermission(OP))
+                    .requires(s -> s.hasPermission(LEVEL))
                     .executes(ctx -> toggleBreakMode(ctx.getSource()))
                     .then(
                         Commands.literal("off")
@@ -66,7 +71,7 @@ public final class PsCommands {
         // 无参 = 在 关 ↔ 默认半径 之间切; 带数字 = 设半径并开启。
         d.register(
             Commands.literal("aura")
-                .requires(s -> s.hasPermission(OP))
+                .requires(s -> s.hasPermission(LEVEL))
                 .executes(ctx -> {
                     int cur = StorageService.storage(ctx.getSource().getPlayerOrException()).auraRadius();
                     return setAura(ctx.getSource(), cur > 0 ? 0 : AuraHandler.DEFAULT_RADIUS);
@@ -78,14 +83,14 @@ public final class PsCommands {
 
         d.register(
             Commands.literal("repair")
-                .requires(s -> s.hasPermission(OP))
+                .requires(s -> s.hasPermission(LEVEL))
                 .executes(ctx -> repairHeld(ctx.getSource()))
                 .then(Commands.literal("all").executes(ctx -> repairAll(ctx.getSource())))
                 .then(Commands.literal("eternal").executes(ctx -> toggleUnbreakable(ctx.getSource()))));
 
         d.register(
             Commands.literal("setcount")
-                .requires(s -> s.hasPermission(OP))
+                .requires(s -> s.hasPermission(LEVEL))
                 .then(
                     Commands.argument("数量", IntegerArgumentType.integer(1, 127))
                         .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
