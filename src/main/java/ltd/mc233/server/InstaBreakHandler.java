@@ -47,6 +47,21 @@ public final class InstaBreakHandler {
         }
     }
 
+    /** 原版算破坏进度时的除数(可收获的方块取 30)。我们强制判定为可收获, 所以恒取 30。 */
+    private static final float HARVEST_DIVISOR = 30.0F;
+
+    /**
+     * 把挖掘速度调到"每 tick 涨 0.9 进度"。
+     * 原版: 进度 = 挖掘速度 / 方块硬度 / 除数, 这里按硬度反推出速度, 所以对任何方块都是 0.9。
+     */
+    private static void setProgressJustUnderOne(PlayerEvent.BreakSpeed event) {
+        BlockPos pos = event.getPosition().orElse(null);
+        if (pos == null) return;
+        float hardness = event.getState().getDestroySpeed(event.getEntity().level(), pos);
+        if (hardness <= 0) return; // 0=本来就一碰就碎, -1=挖不动, 都不用插手
+        event.setNewSpeed(hardness * HARVEST_DIVISOR * 0.9F);
+    }
+
     /** 当前档位: 服务端读存档, 客户端读服务端下发的镜像。 */
     private static int modeOf(Player player) {
         return (player instanceof ServerPlayer sp) ? StorageService.storage(sp).breakMode() : ClientFlags.breakMode;
@@ -57,11 +72,23 @@ public final class InstaBreakHandler {
         Player player = event.getEntity();
 
         if (player instanceof ServerPlayer sp) {
-            // 服务端一律给满速, 它只负责"别驳回客户端"。
-            // 冷却<b>不能</b>放在这边: 服务端验收时算的是 进度 × 已挖 tick 数 ≥ 0.7, 一旦两端的冷却
-            // 窗口被网络延迟错开, 它就会判定没挖够、把方块发回来 —— 表现为破了又长回来。
-            // 真正的节奏由客户端把控(下面), 反正这是个 OP 指令, 服务端宽松没关系。
-            if (StorageService.storage(sp).breakMode() != OFF) event.setNewSpeed(Float.MAX_VALUE);
+            int serverMode = StorageService.storage(sp).breakMode();
+            if (serverMode == OFF) return;
+            if (serverMode == INSTANT) {
+                event.setNewSpeed(Float.MAX_VALUE);
+                return;
+            }
+            // ★ FAST 档的关键就在这一行, 服务端的进度必须<b>刚好不到 1</b>。
+            //
+            // 原版收到 START_DESTROY_BLOCK 包时会先算一次进度, 进度 ≥1 就当场把方块拆掉
+            // (源码里那条路径的日志就叫 "insta mine")。而按住鼠标扫到新方块时, 客户端
+            // 照样会发这个包 —— 于是服务端每收一个包就自己拆一块, 客户端那边怎么拦都没用,
+            // 表现就是"点一下破好几个"。
+            //
+            // 压到 0.9 就绕开那条路径: 服务端只标记"开始挖", 真正拆除改走 STOP_DESTROY_BLOCK
+            // 的验收(进度 × 已挖 tick 数 ≥ 0.7 → 0.9 ≥ 0.7, 客户端一 tick 挖完也照样通过)。
+            // 于是拆不拆完全由客户端说了算, 下面那套"一次点击一块"才真的生效。
+            setProgressJustUnderOne(event);
             return;
         }
 
