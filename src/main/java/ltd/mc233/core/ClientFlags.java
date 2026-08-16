@@ -13,6 +13,6 @@ public final class ClientFlags {
 
     private ClientFlags() {}
 
-    /** 秒破方块(/instabreak)。仅客户端读, 由服务端下发的同步包写。 */
-    public static volatile boolean instaBreak;
+    /** 挖掘档位(/instabreak): 0=关, 1=快速(受控), 2=瞬破。仅客户端读, 由服务端下发的同步包写。 */
+    public static volatile int breakMode;
 }

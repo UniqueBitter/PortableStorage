@@ -57,8 +57,8 @@ public final class PlayerStorage {
     private int magnetMode;
     /** /god 无敌。 */
     private boolean god;
-    /** /instabreak 秒破方块。 */
-    private boolean instaBreak;
+    /** /instabreak 挖掘档位: 0=关, 1=快速(受控, 约创造模式速度), 2=瞬破(无冷却)。 */
+    private int breakMode;
 
     // ===== 物品 =====
 
@@ -286,12 +286,12 @@ public final class PlayerStorage {
         god = v;
     }
 
-    public boolean instaBreak() {
-        return instaBreak;
+    public int breakMode() {
+        return breakMode;
     }
 
-    public void setInstaBreak(boolean v) {
-        instaBreak = v;
+    public void setBreakMode(int mode) {
+        breakMode = (mode < 0 || mode > 2) ? 0 : mode;
     }
 
     // ===== 存档 =====
@@ -308,7 +308,7 @@ public final class PlayerStorage {
         tag.putInt("SortMode", sortMode);
         tag.putInt("MagnetMode", magnetMode);
         tag.putBoolean("God", god);
-        tag.putBoolean("InstaBreak", instaBreak);
+        tag.putInt("BreakMode", breakMode);
 
         ListTag tabList = new ListTag();
         for (Tab t : tabs) {
@@ -337,7 +337,8 @@ public final class PlayerStorage {
         s.sortMode = tag.getInt("SortMode");
         s.magnetMode = tag.getInt("MagnetMode");
         s.god = tag.getBoolean("God");
-        s.instaBreak = tag.getBoolean("InstaBreak");
+        // 早先是个 boolean(只有开/关), 老存档读成"快速"档
+        s.breakMode = tag.contains("BreakMode") ? tag.getInt("BreakMode") : (tag.getBoolean("InstaBreak") ? 1 : 0);
 
         ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);
         for (int i = 0; i < tabList.size(); i++) {

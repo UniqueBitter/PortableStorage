@@ -45,8 +45,22 @@ public final class PsCommands {
 
         d.register(Commands.literal("god").requires(s -> s.hasPermission(OP)).executes(PsCommands::god));
 
-        d.register(Commands.literal("instabreak").requires(s -> s.hasPermission(OP)).executes(PsCommands::instaBreak));
-        d.register(Commands.literal("insta").requires(s -> s.hasPermission(OP)).executes(PsCommands::instaBreak));
+        // 无参 = 在 关 ↔ 快速 之间切; 想要没冷却的瞬破得显式写 insta。
+        for (String name : new String[] { "instabreak", "insta" }) {
+            d.register(
+                Commands.literal(name)
+                    .requires(s -> s.hasPermission(OP))
+                    .executes(ctx -> toggleBreakMode(ctx.getSource()))
+                    .then(
+                        Commands.literal("off")
+                            .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.OFF)))
+                    .then(
+                        Commands.literal("fast")
+                            .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.FAST)))
+                    .then(
+                        Commands.literal("insta")
+                            .executes(ctx -> setBreakMode(ctx.getSource(), InstaBreakHandler.INSTANT))));
+        }
 
         d.register(
             Commands.literal("repair")
@@ -109,15 +123,23 @@ public final class PsCommands {
         return 1;
     }
 
-    private static int instaBreak(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
+    private static int toggleBreakMode(CommandSourceStack src)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        ServerPlayer p = ctx.getSource().getPlayerOrException();
-        boolean on = !StorageService.storage(p).instaBreak();
-        StorageService.storage(p).setInstaBreak(on);
+        ServerPlayer p = src.getPlayerOrException();
+        // 无参切换只在 关 ↔ 快速 之间来回, 不会把人甩进瞬破档
+        int next = StorageService.storage(p).breakMode() == InstaBreakHandler.OFF ? InstaBreakHandler.FAST
+            : InstaBreakHandler.OFF;
+        return setBreakMode(src, next);
+    }
+
+    private static int setBreakMode(CommandSourceStack src, int mode)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        StorageService.storage(p).setBreakMode(mode);
         StorageService.data(p).setDirty();
         InstaBreakHandler.sync(p); // 客户端也得知道, 否则它那边的破坏进度还是按原速走
-        msg(ctx.getSource(), "秒破方块: " + (on ? "开 (空手也能秒, 基岩除外)" : "关"),
-            on ? ChatFormatting.GREEN : ChatFormatting.RED);
+        msg(src, "快速挖掘: " + InstaBreakHandler.label(mode),
+            mode == InstaBreakHandler.OFF ? ChatFormatting.RED : ChatFormatting.GREEN);
         return 1;
     }
 
