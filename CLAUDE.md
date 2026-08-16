@@ -71,6 +71,12 @@ ltd/mc233/
 点击走 `StorageActionMsg`。这是"无限种类"能成立的原因 —— `AbstractContainerMenu` 装不下上万个槽位。
 下半部分 36 格才是真背包。
 
+### 界面整体是自绘的, 不贴图
+面板、槽位、滚动条全部用 `GuiGraphics#fill` 按原版灰阶画出来(参考 AE 终端的做法), 没有背景贴图。
+好处是宽度随便定、滚动条能放进面板里, 不受某张 176px 定宽箱子贴图的摆布。
+`drawPanel` / `drawSlot` 就是那套原版风格的画法; `drawSlot` 的入参是**物品那 16×16 的左上角**
+(和 `Slot.x/y` 含义一致), 边框往外扩 1px, 所以直接拿 `Slot.x/y` 调用就能对齐。
+
 ### 数量用 long, 样板栈数量恒为 1
 `StorageEntry.proto` 只表示"是什么物品", 真正的数量在 `count`(long)里。原版 `ItemStack` 的数量在
 NBT 里是一个字节, 存不下大数。任何时候都别把总数塞回 ItemStack。

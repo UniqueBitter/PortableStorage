@@ -12,7 +12,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -41,7 +40,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     public static final int VIS_ROWS = 6; // 与原版大箱子一致
     private static final int SLOT = 18;
     private static final int GRID_X = 8;
-    private static final int GRID_Y = 18; // 箱子贴图里第一格的 y
+    private static final int GRID_Y = 18; // 第一排仓库格的 y
     private static final int BTN_W = 11;
     private static final int BTN_GAP = 13; // 按钮高 + 2px 缝
     private static final int TAB_SZ = 11;
@@ -50,9 +49,21 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     private static final int RENAME_W = 140;
     private static final int RENAME_H = 20;
 
-    private static final ResourceLocation BG = new ResourceLocation(
-        PortableStorage.MODID,
-        "textures/gui/storage.png");
+    // ===== 面板尺寸 =====
+    // 界面整体是画出来的, 不贴图 —— 像 AE 终端那样: 面板 + 一格格画的槽位 + 面板内的滚动条。
+    // 好处是滚动条能放进面板里、宽度随便定, 不受某张 176px 定宽贴图的摆布。
+    private static final int PANEL_W = 195;
+    private static final int PANEL_H = 222;
+    private static final int BAR_X = 175; // 滚动条(面板内, 网格右侧)
+    private static final int BAR_W = 12;
+
+    // 原版 GUI 的灰阶, 照着画才不会显得是外来货
+    private static final int PANEL_FACE = 0xFFC6C6C6; // 面板主体
+    private static final int PANEL_LIGHT = 0xFFFFFFFF; // 左上高光
+    private static final int PANEL_SHADOW = 0xFF555555; // 右下阴影
+    private static final int SLOT_DARK = 0xFF373737; // 槽位上/左深边
+    private static final int SLOT_FACE = 0xFF8B8B8B; // 槽位内部
+    private static final int LABEL_COLOR = 0x404040; // 面板上的文字
 
     // ===== 服务端发来的当前页 =====
     private int total;
@@ -110,9 +121,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     public PortableStorageScreen(PortableStorageMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
-        this.imageWidth = 176;
-        this.imageHeight = 222;
-        this.inventoryLabelY = this.imageHeight - 94;
+        this.imageWidth = PANEL_W;
+        this.imageHeight = PANEL_H;
     }
 
     // ===== 初始化 =====
@@ -121,7 +131,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     protected void init() {
         super.init();
 
-        this.search = new EditBox(this.font, this.leftPos + 64, this.topPos + 7, 106, 10, Component.empty());
+        // 搜索框在顶栏右侧(AE 终端就是这个位置), 左边留给标题
+        this.search = new EditBox(this.font, this.leftPos + 99, this.topPos + 7, PANEL_W - 108, 10, Component.empty());
         this.search.setBordered(false);
         this.search.setMaxLength(64);
         this.search.setValue(this.keyword);
@@ -202,8 +213,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     private void updateButtons() {
         if (this.stackBtn != null) {
-            // 全部收纳=白; 仅补充已有=绿(呼应"只收仓库已有的种类")
-            this.stackBtn.tint = stackMode ? 0xFF6CE06C : 0xFFFFFFFF;
+            // 全部收纳=常态深灰; 仅补充已有=深绿(呼应"只收仓库已有的种类")
+            this.stackBtn.tint = stackMode ? 0xFF1E7D32 : IconButton.ICON;
         }
         if (this.sortByBtn != null) this.sortByBtn.icon = sortByIcon();
         if (this.dirBtn != null) this.dirBtn.icon = dirIcon();
@@ -311,40 +322,73 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int l = this.leftPos;
         int t = this.topPos;
-        g.blit(BG, l, t, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
 
-        // 搜索框底(EditBox 关掉了自带边框, 这里画个半透明底让字看得清)
-        g.fill(l + 62, t + 5, l + 171, t + 18, 0x80000000);
+        drawPanel(g, l, t, this.imageWidth, this.imageHeight);
 
-        // 滚动条: 贴图是定宽 176 的箱子, 面板内没位置, 挪到右外缘
-        int barX = scrollBarX();
+        // 仓库网格: 6×9 个空槽位。里面的物品由 renderLabels 画在上面。
+        for (int row = 0; row < VIS_ROWS; row++) {
+            for (int col = 0; col < COLS; col++) {
+                drawSlot(g, l + GRID_X + col * SLOT, t + GRID_Y + row * SLOT);
+            }
+        }
+        // 玩家背包那 36 格是真 Slot, 直接照它们的坐标画框, 保证永远对齐
+        for (Slot s : this.menu.slots) drawSlot(g, l + s.x, t + s.y);
+
+        // 搜索框: 原版那种"凹进去"的输入框(EditBox 自带边框已关)
+        g.fill(l + 96, t + 4, l + PANEL_W - 7, t + 17, SLOT_DARK);
+        g.fill(l + 97, t + 5, l + PANEL_W - 8, t + 16, 0xFF000000);
+
+        drawScrollBar(g, l, t);
+    }
+
+    /** 原版风格的面板: 主体浅灰 + 左上高光 + 右下阴影。 */
+    private static void drawPanel(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, PANEL_FACE);
+        g.fill(x, y, x + w, y + 1, PANEL_LIGHT); // 上
+        g.fill(x, y, x + 1, y + h, PANEL_LIGHT); // 左
+        g.fill(x + w - 1, y + 1, x + w, y + h, PANEL_SHADOW); // 右
+        g.fill(x + 1, y + h - 1, x + w, y + h, PANEL_SHADOW); // 下
+    }
+
+    /**
+     * 原版风格的物品格。传进来的 (x,y) 是<b>物品</b>那 16×16 的左上角, 边框往外扩 1px ——
+     * 和原版 Slot 坐标的含义一致, 所以直接拿 Slot.x/y 调用就能对齐。
+     */
+    private static void drawSlot(GuiGraphics g, int x, int y) {
+        g.fill(x - 1, y - 1, x + 17, y + 17, SLOT_DARK); // 上/左深边
+        g.fill(x, y, x + 17, y + 17, PANEL_LIGHT); // 下/右白边
+        g.fill(x, y, x + 16, y + 16, SLOT_FACE); // 格内
+    }
+
+    private void drawScrollBar(GuiGraphics g, int l, int t) {
+        int barX = l + BAR_X;
         int barTop = t + GRID_Y;
         int barH = VIS_ROWS * SLOT;
-        g.fill(barX, barTop, barX + 10, barTop + barH, IconButton.WOOD_DARK);
-        g.fill(barX + 1, barTop + 1, barX + 9, barTop + barH - 1, IconButton.WOOD_TRACK);
 
+        // 槽: 和物品格一样内凹
+        g.fill(barX - 1, barTop - 1, barX + BAR_W - 1, barTop + barH - 1, SLOT_DARK);
+        g.fill(barX, barTop, barX + BAR_W - 1, barTop + barH - 1, PANEL_LIGHT);
+        g.fill(barX, barTop, barX + BAR_W - 2, barTop + barH - 2, SLOT_DARK);
+
+        // 滑块: 凸起的小方块。拖动中用客户端预测行画 → 跟手, 不被异步回包拽回去。
         int maxRow = maxRowOffset();
-        // 拖动中用客户端预测行画滑块 → 跟手; 平时用服务端确认过的 rowOffset
         int shownRow = (this.draggingBar && this.dragRow >= 0) ? this.dragRow : this.rowOffset;
-        int handleY = barTop + (maxRow == 0 ? 0 : (int) ((barH - 16) * (shownRow / (double) maxRow)));
-        g.fill(barX, handleY, barX + 10, handleY + 16, IconButton.WOOD_GOLD);
-        g.fill(barX, handleY, barX + 10, handleY + 1, IconButton.WOOD_LIGHT);
-        g.fill(barX, handleY, barX + 1, handleY + 16, IconButton.WOOD_LIGHT);
-        g.fill(barX + 9, handleY, barX + 10, handleY + 16, IconButton.WOOD_DARK);
-        g.fill(barX, handleY + 15, barX + 10, handleY + 16, IconButton.WOOD_DARK);
+        int knobH = 15;
+        int knobY = barTop + (maxRow == 0 ? 0 : (int) ((barH - knobH - 2) * (shownRow / (double) maxRow)));
+        int knobW = BAR_W - 2;
+        g.fill(barX, knobY, barX + knobW, knobY + knobH, PANEL_FACE);
+        g.fill(barX, knobY, barX + knobW, knobY + 1, PANEL_LIGHT);
+        g.fill(barX, knobY, barX + 1, knobY + knobH, PANEL_LIGHT);
+        g.fill(barX + knobW - 1, knobY, barX + knobW, knobY + knobH, PANEL_SHADOW);
+        g.fill(barX, knobY + knobH - 1, barX + knobW, knobY + knobH, PANEL_SHADOW);
     }
 
     /** 注意: 这里的坐标是界面内的相对坐标(外层已经平移到 leftPos/topPos)。 */
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(this.font, "随身仓库", 8, 6, 0xFFFFFFFF, false);
-
-        // 条目数(仓库格与背包之间), 小一号
-        String info = "共 " + this.total + " 种";
-        g.pose().pushPose();
-        g.pose().scale(0.75F, 0.75F, 1F);
-        g.drawString(this.font, info, (int) (8 / 0.75F), (int) (130 / 0.75F), 0xFFFFFFFF, false);
-        g.pose().popPose();
+        g.drawString(this.font, "随身仓库", GRID_X, 6, LABEL_COLOR, false);
+        // 条目数, 放在仓库网格与玩家背包之间那条空隙里(原版"物品栏"那行的位置)
+        g.drawString(this.font, "共 " + this.total + " 种", GRID_X, 128, LABEL_COLOR, false);
 
         int n = Math.min(this.ids.length, VIS_ROWS * COLS);
         for (int i = 0; i < n; i++) {
@@ -407,7 +451,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     // ===== 标签列 =====
 
     private int tabColX() {
-        return this.leftPos + this.imageWidth + 14; // 面板右外缘: 先滚动条(+2..+12), 再标签列
+        return this.leftPos + this.imageWidth + 2; // 滚动条已经挪进面板里了, 标签列紧贴面板右外缘
     }
 
     private boolean hasPlusButton() {
@@ -430,21 +474,21 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     private void drawTabButton(GuiGraphics g, int x, int y, String label, boolean active, boolean gridIcon) {
         int w = TAB_SZ;
         int h = TAB_SZ;
-        g.fill(x, y, x + w, y + h, active ? IconButton.WOOD_GOLD : IconButton.WOOD_FILL);
-        g.fill(x, y, x + w, y + 1, IconButton.WOOD_LIGHT);
-        g.fill(x, y, x + 1, y + h, IconButton.WOOD_LIGHT);
-        g.fill(x, y + h - 1, x + w, y + h, IconButton.WOOD_DARK);
-        g.fill(x + w - 1, y, x + w, y + h, IconButton.WOOD_DARK);
+        // 选中的标签用亮面, 未选的用暗一档的格子灰 —— 靠明暗区分, 不靠颜色
+        g.fill(x, y, x + w, y + h, active ? IconButton.ACTIVE : IconButton.FILL);
+        g.fill(x, y, x + w, y + 1, IconButton.LIGHT);
+        g.fill(x, y, x + 1, y + h, IconButton.LIGHT);
+        g.fill(x, y + h - 1, x + w, y + h, IconButton.DARK);
+        g.fill(x + w - 1, y, x + w, y + h, IconButton.DARK);
 
         if (gridIcon) { // "全部" = 2×2 小方格
-            int c = active ? 0xFF3A2A00 : 0xFFFFFFFF;
-            g.fill(x + 2, y + 2, x + 5, y + 5, c);
-            g.fill(x + 6, y + 2, x + 9, y + 5, c);
-            g.fill(x + 2, y + 6, x + 5, y + 9, c);
-            g.fill(x + 6, y + 6, x + 9, y + 9, c);
+            g.fill(x + 2, y + 2, x + 5, y + 5, IconButton.DARK);
+            g.fill(x + 6, y + 2, x + 9, y + 5, IconButton.DARK);
+            g.fill(x + 2, y + 6, x + 5, y + 9, IconButton.DARK);
+            g.fill(x + 6, y + 6, x + 9, y + 9, IconButton.DARK);
         } else {
             int tw = this.font.width(label);
-            g.drawString(this.font, label, x + (w - tw) / 2 + 1, y + 2, 0xFFFFFFFF, false);
+            g.drawString(this.font, label, x + (w - tw) / 2 + 1, y + 2, LABEL_COLOR, false);
         }
     }
 
@@ -498,12 +542,12 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     // ===== 鼠标 =====
 
     private int scrollBarX() {
-        return this.leftPos + this.imageWidth + 2;
+        return this.leftPos + BAR_X;
     }
 
     private boolean inScrollbar(double mx, double my) {
         int barTop = this.topPos + GRID_Y;
-        return mx >= scrollBarX() && mx < scrollBarX() + 10 && my >= barTop && my < barTop + VIS_ROWS * SLOT;
+        return mx >= scrollBarX() && mx < scrollBarX() + BAR_W && my >= barTop && my < barTop + VIS_ROWS * SLOT;
     }
 
     /** 鼠标在仓库网格上对应的下标; 不在网格上返回 -1。 */
@@ -698,7 +742,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         if (maxRow <= 0) return;
         int barTop = this.topPos + GRID_Y;
         int barH = VIS_ROWS * SLOT;
-        double frac = (my - barTop - 8) / (double) (barH - 16);
+        // 以滑块中心对准鼠标: 减去半个滑块高, 再按可移动行程归一化
+        double frac = (my - barTop - 7) / (double) (barH - 17);
         frac = Math.max(0, Math.min(1, frac));
         int row = (int) Math.round(frac * maxRow);
         this.dragRow = row; // 滑块立刻跟到这里(客户端预测)

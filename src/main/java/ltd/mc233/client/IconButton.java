@@ -22,17 +22,19 @@ public class IconButton extends AbstractButton {
         PortableStorage.MODID,
         "textures/gui/icons.png");
 
-    // 木质配色(与箱子背景贴图呼应)
-    static final int WOOD_LIGHT = 0xFFCBA76A; // 高光/上左
-    static final int WOOD_FILL = 0xFF9A6A38; // 常态填充
-    static final int WOOD_HOVER = 0xFFB07E44; // 悬停填充
-    static final int WOOD_DARK = 0xFF4E3216; // 阴影/下右
-    static final int WOOD_GOLD = 0xFFE8C36A; // 激活/高亮
-    static final int WOOD_TRACK = 0xFF6B4A28; // 滚动条槽内
+    // 原版界面配色: 取自 MC 自己的 GUI 灰阶, 让这些自绘控件混进原版箱子界面里不突兀。
+    static final int LIGHT = 0xFFEFEFEF; // 高光/上左
+    static final int FILL = 0xFF8B8B8B; // 常态填充(原版格子灰)
+    static final int HOVER = 0xFFA7A7A7; // 悬停填充
+    static final int DARK = 0xFF373737; // 阴影/下右
+    static final int ACTIVE = 0xFFFFFFFF; // 激活(选中的标签)
+    static final int TRACK = 0xFF373737; // 滚动条槽内
+    /** 图标默认色: 深灰, 画在浅灰按钮上才看得清(icons.png 是白底 alpha 形状, 靠着色变色)。 */
+    static final int ICON = 0xFF373737;
 
     public int icon;
-    /** 图标着色(ARGB), 默认白; 切换模式时可上色(如"仅补充已有"= 绿)。 */
-    public int tint = 0xFFFFFFFF;
+    /** 图标着色(ARGB)。切换模式时可换色(如"仅补充已有"= 深绿)。 */
+    public int tint = ICON;
     /** 悬停提示(惰性求值, 每次读实时状态; 支持 \n 多行)。 */
     public Supplier<String> tip;
 
@@ -56,11 +58,11 @@ public class IconButton extends AbstractButton {
         int w = getWidth();
         int h = getHeight();
 
-        g.fill(x, y, x + w, y + h, isHovered ? WOOD_HOVER : WOOD_FILL);
-        g.fill(x, y, x + w, y + 1, WOOD_LIGHT); // 顶
-        g.fill(x, y, x + 1, y + h, WOOD_LIGHT); // 左
-        g.fill(x, y + h - 1, x + w, y + h, WOOD_DARK); // 底
-        g.fill(x + w - 1, y, x + w, y + h, WOOD_DARK); // 右
+        g.fill(x, y, x + w, y + h, isHovered ? HOVER : FILL);
+        g.fill(x, y, x + w, y + 1, LIGHT); // 顶
+        g.fill(x, y, x + 1, y + h, LIGHT); // 左
+        g.fill(x, y + h - 1, x + w, y + h, DARK); // 底
+        g.fill(x + w - 1, y, x + w, y + h, DARK); // 右
 
         int size = Math.max(4, w - 2); // 图标缩到按钮内, 留 1px 边
         int dx = x + (w - size) / 2;

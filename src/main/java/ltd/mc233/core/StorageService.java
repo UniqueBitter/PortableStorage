@@ -8,9 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -259,15 +257,17 @@ public final class StorageService {
         return moved;
     }
 
-    /** F 键入口: 按当前收纳模式收纳, 然后刷新界面并给条反馈。 */
+    /**
+     * F 键入口: 按当前收纳模式收纳, 然后刷新界面。
+     * <p>
+     * 刻意不发聊天提示 —— 这个键会被频繁连按, 每次都刷一行会把聊天框淹掉。
+     * 收纳结果本来就一眼能看见(背包空了), 不需要文字复述。
+     */
     public static void quickDepositFromKey(ServerPlayer player) {
         PlayerStorage s = storage(player);
-        int moved = s.stackMatch() ? quickStack(player) : quickDepositAll(player);
+        if (s.stackMatch()) quickStack(player);
+        else quickDepositAll(player);
         refresh(player);
-        if (moved > 0) {
-            player.sendSystemMessage(
-                Component.literal("已收纳 " + moved + " 组物品到随身仓库").withStyle(ChatFormatting.GREEN));
-        }
     }
 
     /**
