@@ -21,6 +21,7 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import ltd.mc233.compat.LootrCompat;
 import ltd.mc233.core.StorageService;
 
 /**
@@ -117,6 +118,15 @@ public final class ContainerVacuum {
 
     /** 掏空一个方块实体, 返回收走的组数。 */
     private static int drain(ServerPlayer player, BlockEntity be) {
+        // Lootr 的战利品箱要先"开箱"才有东西: 它每个玩家一份、亲手打开才生成,
+        // 没开过的箱子按普通容器读就是空的。交给 LootrCompat 现场生成这名玩家那一份。
+        if (LootrCompat.isLootChest(be)) {
+            List<ItemStack> loot = LootrCompat.takeLoot(player, be);
+            for (ItemStack stack : loot) StorageService.deposit(player, stack);
+            if (!loot.isEmpty()) return loot.size();
+            // 空表 = 他已经开过这个箱子, 剩下的东西在 Lootr 自己的存档里, 落到下面按普通容器处理
+        }
+
         // 优先走 Forge 的物品处理能力: 模组容器基本都实现它, 而且它自带"这一格允不允许取出"的规则
         // (比如熔炉的燃料格、机器的输入格会拒绝), 照着来才不会把正在跑的机器掏停。
         List<IItemHandler> handlers = handlersOf(be);
