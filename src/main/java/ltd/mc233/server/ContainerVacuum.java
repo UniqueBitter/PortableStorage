@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,9 +15,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -63,19 +66,9 @@ public final class ContainerVacuum {
                 // false = 没加载就别为了这条指令去生成区块
                 ChunkAccess chunk = level.getChunk(cx, cz, ChunkStatus.FULL, false);
                 if (!(chunk instanceof LevelChunk loaded)) continue;
-
-                // 复制一份再遍历: 掏空容器可能触发方块实体变化, 边遍历边改会炸
-                for (BlockEntity be : new ArrayList<>(loaded.getBlockEntities().values())) {
-                    if (be.isRemoved()) continue;
-                    if (be.getBlockPos().distSqr(center) > radiusSq) continue;
-                    if (needle != null && !blockIdOf(be).contains(needle)) continue;
-
-                    int took = drain(player, be);
-                    if (took > 0) {
-                        containers++;
-                        stacks += took;
-                    }
-                }
+                int[] r = drainChunk(player, level, loaded, center, radiusSq, needle);
+                containers += r[0];
+                stacks += r[1];
             }
         }
 
@@ -95,6 +88,55 @@ public final class ContainerVacuum {
 
         if (stacks > 0) StorageService.data(player).setDirty();
         return new Result(containers, stacks);
+    }
+
+    /**
+     * 扫一个区块里的容器方块, 返回 [掏空的容器数, 收到的组数]。
+     * <p>
+     * <b>不能</b>直接遍历 {@code chunk.getBlockEntities()} —— 1.20.1 的区块是"按需实例化"方块实体的:
+     * 从磁盘读进来时它们只是挂在待创建列表里的一坨 NBT, 得有人问过 {@code getBlockEntity(pos)} 才真正建出来。
+     * 而箱子不是每 tick 都跑的方块实体, 服务端很可能一直没建它 —— 于是那个 map 里压根没有它,
+     * 表现就是"没碰过的箱子扫不到"(战利品箱尤其明显, 它天生就没人碰过)。
+     * <p>
+     * 所以改成扫方块状态: 先用调色板快速排掉整段没有方块实体的区段, 再对确实带方块实体的格子
+     * 调 {@code level.getBlockEntity(pos)} —— 这一步会把待创建的实例化出来。
+     */
+    private static int[] drainChunk(ServerPlayer player, ServerLevel level, LevelChunk chunk, BlockPos center,
+        double radiusSq, String needle) {
+        int containers = 0;
+        int stacks = 0;
+        int minX = chunk.getPos().getMinBlockX();
+        int minZ = chunk.getPos().getMinBlockZ();
+        LevelChunkSection[] sections = chunk.getSections();
+
+        for (int i = 0; i < sections.length; i++) {
+            LevelChunkSection section = sections[i];
+            if (section.hasOnlyAir()) continue;
+            // 调色板级的快速判断: 整段一个带方块实体的方块都没有就跳过, 省掉 4096 次逐格查询
+            if (!section.maybeHas(BlockState::hasBlockEntity)) continue;
+            int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
+
+            for (int y = 0; y < 16; y++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        if (!section.getBlockState(x, y, z).hasBlockEntity()) continue;
+                        BlockPos pos = new BlockPos(minX + x, baseY + y, minZ + z);
+                        if (pos.distSqr(center) > radiusSq) continue;
+
+                        BlockEntity be = level.getBlockEntity(pos); // 会把"待创建"的实例化出来
+                        if (be == null || be.isRemoved()) continue;
+                        if (needle != null && !blockIdOf(be).contains(needle)) continue;
+
+                        int took = drain(player, be);
+                        if (took > 0) {
+                            containers++;
+                            stacks += took;
+                        }
+                    }
+                }
+            }
+        }
+        return new int[] { containers, stacks };
     }
 
     /**
