@@ -3,10 +3,12 @@ package ltd.mc233.server;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +40,29 @@ public final class PsCommands {
         // ===== 仓库维护 =====
         d.register(Commands.literal("psreload").executes(PsCommands::reindex));
         d.register(Commands.literal("psreindex").executes(PsCommands::reindex));
+
+        // 把附近容器里的东西一股脑收进仓库。
+        // 无参 = 服务端加载范围内的全部容器; 带数字 = 指定半径; 再带一个词 = 只收方块 id 含该词的容器。
+        for (String name : new String[] { "vacuum", "sweep" }) {
+            d.register(
+                Commands.literal(name)
+                    .requires(s -> s.hasPermission(LEVEL))
+                    .executes(ctx -> vacuum(ctx.getSource(), 0, null))
+                    .then(
+                        Commands.argument("范围", IntegerArgumentType.integer(1, 256))
+                            .executes(
+                                ctx -> vacuum(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "范围"), null))
+                            .then(
+                                Commands.argument("容器类型", StringArgumentType.word())
+                                    .suggests(
+                                        (ctx, b) -> SharedSuggestionProvider
+                                            .suggest(ContainerVacuum.commonFilters(), b))
+                                    .executes(
+                                        ctx -> vacuum(
+                                            ctx.getSource(),
+                                            IntegerArgumentType.getInteger(ctx, "范围"),
+                                            StringArgumentType.getString(ctx, "容器类型"))))));
+        }
 
         // ===== 便捷指令 =====
         d.register(Commands.literal("fly").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::fly));
@@ -115,6 +140,19 @@ public final class PsCommands {
         msg(ctx.getSource(), "搜索索引重建完成: " + r[0] + " 项已更新" + (r[1] > 0 ? ", " + r[1] + " 项跳过" : ""),
             ChatFormatting.GREEN);
         return 1;
+    }
+
+    private static int vacuum(CommandSourceStack src, int radius, String filter)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ContainerVacuum.Result r = ContainerVacuum.run(p, radius, filter);
+        if (r.stacks() == 0) {
+            msg(src, "附近没有可收的容器", ChatFormatting.GRAY);
+            return 0;
+        }
+        StorageService.refresh(p);
+        msg(src, "已从 " + r.containers() + " 个容器收走 " + r.stacks() + " 组物品", ChatFormatting.GREEN);
+        return r.stacks();
     }
 
     // ===== 便捷 =====
