@@ -15,6 +15,7 @@ public record PsActionMsg(int op) {
     public static final int DEPOSIT_ALL = 1;
     public static final int CYCLE_MAGNET = 2;
     public static final int TOGGLE_RESTOCK = 3;
+    public static final int VACUUM = 4;
 
     public static void encode(PsActionMsg msg, FriendlyByteBuf buf) {
         buf.writeVarInt(msg.op);
@@ -33,6 +34,7 @@ public record PsActionMsg(int op) {
                 case DEPOSIT_ALL -> StorageService.quickDepositFromKey(player);
                 case CYCLE_MAGNET -> StorageService.cycleMagnet(player);
                 case TOGGLE_RESTOCK -> StorageService.toggleRestock(player);
+                case VACUUM -> ltd.mc233.server.ContainerVacuum.runFromKey(player);
                 default -> {}
             }
         });

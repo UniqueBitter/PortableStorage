@@ -43,6 +43,7 @@ public final class PsClientEvents {
         while (PsClient.OPEN.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.OPEN));
         while (PsClient.MAGNET.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.CYCLE_MAGNET));
         while (PsClient.DEPOSIT_ALL.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.DEPOSIT_ALL));
+        while (PsClient.VACUUM.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.VACUUM));
 
         // 中键取方块。这里用 isDown() 自己判上升沿, 而不是 consumeClick() ——
         // consumeClick 会把这一下吃掉, 原版就收不到、"背包里有就换到快捷栏"那套逻辑会失效。

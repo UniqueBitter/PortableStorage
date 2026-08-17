@@ -3,10 +3,15 @@ package ltd.mc233.server;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -51,6 +56,7 @@ public final class ContainerVacuum {
         int containers = 0;
         int stacks = 0;
 
+        // ===== 方块容器 =====
         for (int cx = centerX - chunkRadius; cx <= centerX + chunkRadius; cx++) {
             for (int cz = centerZ - chunkRadius; cz <= centerZ + chunkRadius; cz++) {
                 // false = 没加载就别为了这条指令去生成区块
@@ -72,23 +78,80 @@ public final class ContainerVacuum {
             }
         }
 
+        // ===== 实体容器(箱子矿车 / 漏斗矿车 / 运输船 等) =====
+        for (Entity entity : level
+            .getEntities(
+                (Entity) null,
+                player.getBoundingBox().inflate(blockRadius),
+                e -> isSweepableEntity(e) && e.distanceToSqr(player) <= radiusSq)) {
+            if (needle != null && !entityIdOf(entity).contains(needle)) continue;
+            int took = drainContainer(player, (Container) entity);
+            if (took > 0) {
+                containers++;
+                stacks += took;
+            }
+        }
+
         if (stacks > 0) StorageService.data(player).setDirty();
         return new Result(containers, stacks);
+    }
+
+    /**
+     * 哪些实体算"容器"。
+     * <p>
+     * 刻意<b>只</b>认实现了 {@link Container} 的实体(箱子矿车、漏斗矿车、运输船), 而不是像方块那样
+     * 去查物品处理能力 —— Forge 给所有生物都挂了一份指向<b>装备栏</b>的物品处理能力,
+     * 照着查会把僵尸身上的盔甲、甚至别的玩家的装备一并扒下来。
+     */
+    private static boolean isSweepableEntity(Entity entity) {
+        return entity.isAlive() && entity instanceof Container && !(entity instanceof LivingEntity);
     }
 
     private static String blockIdOf(BlockEntity be) {
         return String.valueOf(ForgeRegistries.BLOCKS.getKey(be.getBlockState().getBlock())).toLowerCase();
     }
 
+    private static String entityIdOf(Entity entity) {
+        return String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())).toLowerCase();
+    }
+
     /** 掏空一个方块实体, 返回收走的组数。 */
     private static int drain(ServerPlayer player, BlockEntity be) {
         // 优先走 Forge 的物品处理能力: 模组容器基本都实现它, 而且它自带"这一格允不允许取出"的规则
-        // (比如熔炉的燃料格从某些面是取不走的), 照着来才不会破坏方块本身的逻辑。
-        IItemHandler handler = be.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null);
-        if (handler != null) return drainHandler(player, handler);
-        // 没实现能力的老式容器(原版部分方块实体)退回直接读写
+        // (比如熔炉的燃料格、机器的输入格会拒绝), 照着来才不会把正在跑的机器掏停。
+        List<IItemHandler> handlers = handlersOf(be);
+        if (!handlers.isEmpty()) {
+            int moved = 0;
+            for (IItemHandler handler : handlers) moved += drainHandler(player, handler);
+            return moved;
+        }
+        // 没实现能力的老式容器退回直接读写
         if (be instanceof Container container) return drainContainer(player, container);
         return 0;
+    }
+
+    /**
+     * 取出这个方块实体暴露的所有物品处理器。
+     * <p>
+     * 不能只查"无指定面"那一份 —— 大量模组机器<b>只对特定面</b>暴露接口, 不指定面时返回空,
+     * 只查一次会把它们整个漏掉。所以六个面挨个问一遍; 很多方块六面返回的是同一个对象,
+     * 按引用去重即可, 免得同一个箱子被掏两遍(第二遍虽然是空的, 但白跑)。
+     */
+    private static List<IItemHandler> handlersOf(BlockEntity be) {
+        List<IItemHandler> out = new ArrayList<>();
+        addHandler(out, be.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElse(null));
+        for (Direction side : Direction.values()) {
+            addHandler(out, be.getCapability(ForgeCapabilities.ITEM_HANDLER, side).resolve().orElse(null));
+        }
+        return out;
+    }
+
+    private static void addHandler(List<IItemHandler> out, IItemHandler handler) {
+        if (handler == null) return;
+        for (IItemHandler seen : out) {
+            if (seen == handler) return; // 按引用去重
+        }
+        out.add(handler);
     }
 
     private static int drainHandler(ServerPlayer player, IItemHandler handler) {
@@ -115,6 +178,17 @@ public final class ContainerVacuum {
         }
         if (moved > 0) container.setChanged();
         return moved;
+    }
+
+    /** 快捷键入口: 按默认参数(加载范围内全部容器)收一遍, 顺手刷新界面并给条反馈。 */
+    public static void runFromKey(ServerPlayer player) {
+        Result r = run(player, 0, null);
+        StorageService.refresh(player);
+        if (r.stacks() > 0) {
+            player.sendSystemMessage(
+                Component.literal("已从 " + r.containers() + " 个容器收走 " + r.stacks() + " 组物品")
+                    .withStyle(ChatFormatting.GREEN));
+        }
     }
 
     /** 给指令做补全用的几个常见容器关键字。 */

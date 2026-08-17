@@ -26,6 +26,11 @@ public final class PsClient {
     public static final KeyMapping OPEN = key("key.portablestorage.open", GLFW.GLFW_KEY_B);
     public static final KeyMapping MAGNET = key("key.portablestorage.magnet", GLFW.GLFW_KEY_K);
     public static final KeyMapping DEPOSIT_ALL = key("key.portablestorage.depositall", GLFW.GLFW_KEY_F);
+    /**
+     * 收取附近容器。默认<b>不绑定</b> —— 这一下会掏空加载范围内的所有容器, 威力太大,
+     * 不该让人误触; 想用的自己去控制设置里挑个键。
+     */
+    public static final KeyMapping VACUUM = key("key.portablestorage.vacuum", GLFW.GLFW_KEY_UNKNOWN);
 
     private static KeyMapping key(String name, int defaultKey) {
         return new KeyMapping(name, KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, defaultKey, CATEGORY);
@@ -37,6 +42,7 @@ public final class PsClient {
         event.register(OPEN);
         event.register(MAGNET);
         event.register(DEPOSIT_ALL);
+        event.register(VACUUM);
     }
 
     @SubscribeEvent
