@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="随身仓库 PortableStorage 2.0.0 操作手册 —— 快捷键、界面操作、指令、配置与已知上限。Minecraft 1.20.1 / MinecraftForge 47.4.0。">
+<title>随身仓库 · 操作手册</title>
+<style>
+/* ============================================================
+   随身仓库 · 手册
+   调色板取自 mod 自绘界面里硬编码的那几个值:
+   #C6C6C6 面板 / #8B8B8B 格内 / #373737 深边 / #FFD24D 锁定金 / #1E7D32 收纳绿
+   ============================================================ */
+
+/* 深色为本体 */
+:root {
+  --ground:      #1a1a18;
+  --surface:     #232320;
+  --raised:      #2c2c28;
+  --sunken:      #131312;
+  --border:      #3b3b36;
+  --border-soft: #2e2e2a;
+
+  --ink:         #e8e6df;
+  --ink-strong:  #ffffff;
+  --muted:       #9b988f;
+  --faint:       #6e6c65;
+
+  --accent:      #ffd24d;
+  --accent-ink:  #ffd24d;
+  --accent-soft: rgba(255, 210, 77, .13);
+  --accent-line: rgba(255, 210, 77, .32);
+
+  --good:        #6cc36f;
+  --good-soft:   rgba(108, 195, 111, .14);
+  --warn:        #e0a03a;
+  --warn-soft:   rgba(224, 160, 58, .13);
+
+  --bevel-hi:    rgba(255, 255, 255, .16);
+  --bevel-lo:    rgba(0, 0, 0, .55);
+
+  /* 界面复刻用的原版灰阶 —— 两个主题下都保持原样, 因为那是游戏里真实的样子 */
+  --mc-panel:    #c6c6c6;
+  --mc-slot:     #8b8b8b;
+  --mc-dark:     #373737;
+
+  --rail: 15.5rem;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --ground:      #eeede8;
+    --surface:     #f8f7f3;
+    --raised:      #ffffff;
+    --sunken:      #e3e2dc;
+    --border:      #cfcdc4;
+    --border-soft: #dedcd4;
+
+    --ink:         #22221e;
+    --ink-strong:  #000000;
+    --muted:       #63615a;
+    --faint:       #8b8981;
+
+    --accent:      #8a6300;
+    --accent-ink:  #7a5800;
+    --accent-soft: rgba(255, 210, 77, .30);
+    --accent-line: rgba(138, 99, 0, .34);
+
+    --good:        #1e7d32;
+    --good-soft:   rgba(30, 125, 50, .12);
+    --warn:        #8a5a00;
+    --warn-soft:   rgba(224, 160, 58, .20);
+
+    --bevel-hi:    rgba(255, 255, 255, .9);
+    --bevel-lo:    rgba(0, 0, 0, .22);
+  }
+}
+
+:root[data-theme="light"] {
+  --ground:      #eeede8;
+  --surface:     #f8f7f3;
+  --raised:      #ffffff;
+  --sunken:      #e3e2dc;
+  --border:      #cfcdc4;
+  --border-soft: #dedcd4;
+
+  --ink:         #22221e;
+  --ink-strong:  #000000;
+  --muted:       #63615a;
+  --faint:       #8b8981;
+
+  --accent:      #8a6300;
+  --accent-ink:  #7a5800;
+  --accent-soft: rgba(255, 210, 77, .30);
+  --accent-line: rgba(138, 99, 0, .34);
+
+  --good:        #1e7d32;
+  --good-soft:   rgba(30, 125, 50, .12);
+  --warn:        #8a5a00;
+  --warn-soft:   rgba(224, 160, 58, .20);
+
+  --bevel-hi:    rgba(255, 255, 255, .9);
+  --bevel-lo:    rgba(0, 0, 0, .22);
+}
+
+/* ---------- 基础 ---------- */
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI",
+               "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC",
+               "Source Han Sans SC", sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono, code, kbd, th, .eyebrow, .tag {
+  font-family: "Cascadia Code", "JetBrains Mono", "SF Mono", ui-monospace,
+               Consolas, "Liberation Mono", monospace;
+}
+
+a { color: var(--accent-ink); text-decoration-color: var(--accent-line); text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- 版式骨架 ---------- */
+
+.wrap {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 6rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 3.5rem;
+}
+
+@media (min-width: 62rem) {
+  .wrap { grid-template-columns: var(--rail) minmax(0, 1fr); }
+  .masthead { grid-column: 1 / -1; }
+}
+
+/* ---------- 报头 ---------- */
+
+.masthead {
+  padding: 4rem 0 2.5rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 3rem;
+}
+
+.eyebrow {
+  font-size: .72rem;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0 0 1.1rem;
+}
+
+h1 {
+  font-size: clamp(2.4rem, 6vw, 3.6rem);
+  line-height: 1.1;
+  letter-spacing: -.01em;
+  font-weight: 700;
+  margin: 0;
+  color: var(--ink-strong);
+  text-wrap: balance;
+}
+
+h1 .en {
+  display: block;
+  font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: .3em;
+  font-weight: 400;
+  letter-spacing: .22em;
+  color: var(--accent-ink);
+  margin-top: .9rem;
+}
+
+.lede {
+  max-width: 40rem;
+  margin: 1.6rem 0 0;
+  font-size: 1.06rem;
+  color: var(--muted);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1.8rem;
+}
+
+.tag {
+  font-size: .74rem;
+  letter-spacing: .04em;
+  padding: .3rem .6rem;
+  color: var(--muted);
+  background: var(--surface);
+  border-top: 1px solid var(--bevel-hi);
+  border-left: 1px solid var(--bevel-hi);
+  border-right: 1px solid var(--bevel-lo);
+  border-bottom: 1px solid var(--bevel-lo);
+}
+.tag b { color: var(--ink); font-weight: 600; }
+
+/* ---------- 侧栏目录 ---------- */
+
+.rail { display: none; }
+
+@media (min-width: 62rem) {
+  .rail {
+    display: block;
+    position: sticky;
+    top: 1.5rem;
+    align-self: start;
+    max-height: calc(100vh - 3rem);
+    overflow-y: auto;
+    padding-bottom: 2rem;
+  }
+  .rail ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+  }
+  .rail a {
+    display: block;
+    padding: .3rem .7rem;
+    font-size: .86rem;
+    color: var(--muted);
+    text-decoration: none;
+    border-left: 2px solid var(--border-soft);
+  }
+  .rail a:hover { color: var(--ink); border-left-color: var(--accent); background: var(--accent-soft); }
+  .rail .group {
+    font-size: .68rem;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--faint);
+    padding: 1.4rem .7rem .35rem;
+  }
+  .rail .group:first-child { padding-top: 0; }
+}
+
+/* ---------- 正文 ---------- */
+
+main { min-width: 0; display: flex; flex-direction: column; gap: 3.5rem; }
+
+section { scroll-margin-top: 1.5rem; }
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -.005em;
+  margin: 0 0 .35rem;
+  color: var(--ink-strong);
+  text-wrap: balance;
+}
+
+h2::before {
+  content: "";
+  display: block;
+  width: 2.25rem;
+  height: 3px;
+  background: var(--accent);
+  margin-bottom: 1rem;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 2.2rem 0 .6rem;
+  color: var(--ink-strong);
+}
+
+.sub { color: var(--muted); margin: 0 0 1.6rem; max-width: 44rem; }
+
+p { margin: 0 0 1rem; max-width: 44rem; }
+p:last-child { margin-bottom: 0; }
+
+ul { margin: 0 0 1rem; padding-left: 1.15rem; max-width: 44rem; }
+li { margin-bottom: .4rem; }
+li::marker { color: var(--faint); }
+
+strong { color: var(--ink-strong); font-weight: 600; }
+
+code {
+  font-size: .875em;
+  background: var(--sunken);
+  border: 1px solid var(--border-soft);
+  padding: .08em .38em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* 按原版槽位画的键帽: 上左深边, 下右白边 */
+kbd {
+  display: inline-block;
+  font-size: .78rem;
+  line-height: 1.5;
+  padding: .1rem .5rem;
+  min-width: 1.9rem;
+  text-align: center;
+  color: var(--ink-strong);
+  background: var(--raised);
+  border-top: 1px solid var(--bevel-hi);
+  border-left: 1px solid var(--bevel-hi);
+  border-right: 1px solid var(--bevel-lo);
+  border-bottom: 2px solid var(--bevel-lo);
+  white-space: nowrap;
+}
+
+/* ---------- 表格 ---------- */
+
+.tablewrap {
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin: 0 0 1rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 33rem;
+}
+
+th {
+  text-align: left;
+  font-size: .7rem;
+  font-weight: 400;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: .7rem .9rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+td {
+  padding: .7rem .9rem;
+  border-bottom: 1px solid var(--border-soft);
+  vertical-align: top;
+}
+
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--accent-soft); }
+
+td.k { white-space: nowrap; width: 1%; }
+td.d { color: var(--muted); }
+td.d strong { color: var(--ink); }
+
+.cmd { color: var(--accent-ink); font-weight: 500; white-space: nowrap; }
+
+/* ---------- 提示块 ---------- */
+
+.note {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  padding: .9rem 1.1rem;
+  margin: 1.4rem 0;
+  font-size: .92rem;
+  max-width: 44rem;
+}
+.note p { margin-bottom: .5rem; }
+.note p:last-child { margin-bottom: 0; }
+.note .lbl {
+  display: block;
+  font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: .68rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  margin-bottom: .35rem;
+}
+
+.note.hard { border-left-color: var(--warn); background: var(--warn-soft); }
+.note.hard .lbl { color: var(--warn); }
+
+/* ---------- 两条硬规矩 ---------- */
+
+.rules {
+  display: grid;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  margin-top: 2.4rem;
+}
+@media (min-width: 40rem) { .rules { grid-template-columns: 1fr 1fr; } }
+
+.rule { background: var(--surface); padding: 1.2rem 1.3rem; }
+.rule h4 {
+  margin: 0 0 .4rem;
+  font-size: .95rem;
+  color: var(--ink-strong);
+  font-weight: 700;
+}
+.rule p { margin: 0; font-size: .88rem; color: var(--muted); max-width: none; }
+
+/* ---------- 界面复刻图 ---------- */
+
+.figure {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+  margin: 1.8rem 0 2rem;
+  padding: 1.8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+@media (min-width: 52rem) { .figure { grid-template-columns: auto minmax(14rem, 1fr); } }
+
+/* 尺寸全部取自源码常量, ×2 显示 */
+.gui {
+  position: relative;
+  width: 442px;       /* (13 按钮列 + 195 面板 + 2 缝 + 11 标签列) × 2 */
+  min-width: 442px;
+  height: 462px;
+}
+
+.gui .panel {
+  position: absolute;
+  left: 26px; top: 8px;          /* 给左侧按钮列留 13×2 */
+  width: 390px; height: 444px;   /* 195×222 ×2 */
+  background: var(--mc-panel);
+  box-shadow: inset 2px 2px 0 rgba(255,255,255,.85), inset -2px -2px 0 rgba(85,85,85,.9);
+}
+
+.gui .slot {
+  position: absolute;
+  width: 34px; height: 34px;     /* 16+1 边框 ×2 */
+  background: var(--mc-slot);
+  box-shadow: inset 2px 2px 0 var(--mc-dark), inset -2px -2px 0 #fff;
+}
+
+.gui .searchbox {
+  position: absolute;
+  left: 218px; top: 16px; width: 178px; height: 26px;
+  background: #000;
+  box-shadow: inset 2px 2px 0 var(--mc-dark);
+}
+
+.gui .scroll {
+  position: absolute;
+  left: 376px; top: 44px; width: 22px; height: 216px;
+  background: var(--mc-dark);
+}
+.gui .knob {
+  position: absolute;
+  left: 378px; top: 46px; width: 18px; height: 30px;
+  background: var(--mc-panel);
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555;
+}
+
+.gui .btn, .gui .tab {
+  position: absolute;
+  width: 22px; height: 22px;
+  background: #8b8b8b;
+  box-shadow: inset 1px 1px 0 #d0d0d0, inset -1px -1px 0 #4a4a4a;
+}
+.gui .tab.on { background: #b8b8b8; }
+
+.gui .lock {
+  position: absolute;
+  width: 34px; height: 34px;
+  background: rgba(255,210,77,.34);
+  box-shadow: inset 0 0 0 2px #ffd24d;
+}
+
+.gui .zone {
+  position: absolute;
+  border: 1px dashed var(--accent);
+  pointer-events: none;
+}
+
+.gui .pin {
+  position: absolute;
+  font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1a1a18;
+  background: #ffd24d;
+  width: 17px; height: 17px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+}
+
+.gui .title {
+  position: absolute;
+  left: 42px; top: 18px;
+  font-size: 13px;
+  color: #404040;
+}
+.gui .count {
+  position: absolute;
+  left: 42px; top: 262px;
+  font-size: 13px;
+  color: #404040;
+}
+
+.legend { list-style: none; margin: 0; padding: 0; font-size: .88rem; }
+.legend li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: .6rem;
+  padding: .45rem 0;
+  border-bottom: 1px solid var(--border-soft);
+  margin: 0;
+}
+.legend li:last-child { border-bottom: 0; }
+.legend .n {
+  font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--accent-ink);
+  padding-top: .18rem;
+}
+.legend b { display: block; color: var(--ink-strong); font-weight: 600; }
+.legend span { color: var(--muted); }
+
+/* ---------- 挖掘速度那张小账 ---------- */
+
+.ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  max-width: 34rem;
+  margin: 1.2rem 0;
+  font-size: .9rem;
+}
+.ledger div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--surface);
+  padding: .55rem .9rem;
+}
+.ledger div.sum { background: var(--raised); font-weight: 700; color: var(--ink-strong); }
+.ledger span:last-child {
+  font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- 页脚 ---------- */
+
+footer {
+  grid-column: 1 / -1;
+  margin-top: 4rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--border);
+  font-size: .82rem;
+  color: var(--faint);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1.4rem;
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Minecraft 1.20.1 · MinecraftForge · 操作手册</p>
+    <h1>随身仓库<span class="en">PORTABLE STORAGE</span></h1>
+    <p class="lede">
+      按一个键，随时随地打开一个可搜索、可分类、<strong>容量无上限</strong>的仓库。
+      不注册任何物品或方块 —— 全 mod 唯一的注册项是一个菜单类型。
+    </p>
+    <div class="facts">
+      <span class="tag">版本 <b>2.0.0</b></span>
+      <span class="tag">Minecraft <b>1.20.1</b></span>
+      <span class="tag">Forge <b>47.4.0+</b></span>
+      <span class="tag">存档位置 <b>data/portablestorage.dat</b></span>
+      <span class="tag">指令权限 <b>等级 0</b></span>
+    </div>
+
+    <div class="rules">
+      <div class="rule">
+        <h4>没有物品，没有方块</h4>
+        <p>没有「终端」道具，没有扩容券。仓库只能靠快捷键打开，掉落或死亡都带不走它。</p>
+      </div>
+      <div class="rule">
+        <h4>没有容量上限</h4>
+        <p>能存多少种物品完全不受限制，单种数量用 64 位整数记，界面上显示成 <code>1.2K</code> / <code>3.4M</code>。存入永远成功。</p>
+      </div>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="目录">
+    <ol>
+      <li class="group">上手</li>
+      <li><a href="#keys">快捷键</a></li>
+      <li><a href="#gui">界面构成</a></li>
+      <li><a href="#mouse">鼠标操作</a></li>
+      <li class="group">整理</li>
+      <li><a href="#search">搜索与排序</a></li>
+      <li><a href="#tabs">标签分类</a></li>
+      <li><a href="#deposit">收纳模式</a></li>
+      <li><a href="#lock">锁定格与自动补货</a></li>
+      <li class="group">收集</li>
+      <li><a href="#magnet">磁铁</a></li>
+      <li><a href="#vacuum">收取附近容器</a></li>
+      <li><a href="#pick">中键取方块</a></li>
+      <li class="group">指令</li>
+      <li><a href="#cmd-storage">仓库维护</a></li>
+      <li><a href="#cmd-util">便捷指令</a></li>
+      <li><a href="#cmd-client">客户端指令</a></li>
+      <li class="group">设置与边界</li>
+      <li><a href="#config">配置文件</a></li>
+      <li><a href="#compat">模组兼容</a></li>
+      <li><a href="#limits">已知上限</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <!-- ===================== 快捷键 ===================== -->
+    <section id="keys">
+      <h2>快捷键</h2>
+      <p class="sub">全部注册在游戏「选项 → 控制 → 随身仓库」分类下，可以随意改键。下面是出厂默认值。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>默认键</th><th>动作</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="k"><kbd>B</kbd></td>
+              <td class="k">打开随身仓库</td>
+              <td class="d">走多远都能开着 —— 不像箱子有距离限制。</td>
+            </tr>
+            <tr>
+              <td class="k"><kbd>K</kbd></td>
+              <td class="k">切换磁铁档位</td>
+              <td class="d">关 → 优先进背包 → 直接进仓库，循环。动作栏上有提示。</td>
+            </tr>
+            <tr>
+              <td class="k"><kbd>F</kbd></td>
+              <td class="k">一键收纳到仓库</td>
+              <td class="d">按当前<a href="#deposit">收纳模式</a>执行。刻意不发聊天提示 —— 这个键会被连按。</td>
+            </tr>
+            <tr>
+              <td class="k"><kbd>未绑定</kbd></td>
+              <td class="k">收取附近容器</td>
+              <td class="d"><strong>默认不绑定。</strong>一下会掏空加载范围内所有容器，威力太大，不该让人误触。想用自己去挑个键。</td>
+            </tr>
+            <tr>
+              <td class="k"><kbd>鼠标中键</kbd></td>
+              <td class="k">从仓库取方块</td>
+              <td class="d">指着方块按中键，<strong>背包里没有</strong>时才从仓库掏一组到快捷栏。见<a href="#pick">中键取方块</a>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== 界面构成 ===================== -->
+    <section id="gui">
+      <h2>界面构成</h2>
+      <p class="sub">
+        整个界面是<strong>画出来的</strong>，没有背景贴图 —— 面板、格子、滚动条全部按原版灰阶现绘。
+        下图按源码里的真实坐标 2 倍还原。
+      </p>
+
+      <div class="figure">
+        <div class="gui" role="img" aria-label="随身仓库界面布局示意图：左侧一列五个按钮，顶部搜索框，中间 9×6 仓库网格，网格右侧滚动条，面板右外缘标签列，下方 36 格玩家背包">
+          <div class="panel"></div>
+          <div class="title">随身仓库</div>
+          <div class="searchbox"></div>
+          <div class="count">共 128 种</div>
+
+          <!-- 左侧按钮列 x = leftPos-13, y 从 +4 起, 步进 13 -->
+          <div class="btn" style="left:2px; top:16px;"></div>
+          <div class="btn" style="left:2px; top:42px;"></div>
+          <div class="btn" style="left:2px; top:68px;"></div>
+          <div class="btn" style="left:2px; top:94px;"></div>
+          <div class="btn" style="left:2px; top:120px;"></div>
+
+          <!-- 标签列 x = leftPos+195+2 -->
+          <div class="tab on" style="left:420px; top:16px;"></div>
+          <div class="tab" style="left:420px; top:42px;"></div>
+          <div class="tab" style="left:420px; top:68px;"></div>
+          <div class="tab" style="left:420px; top:94px;"></div>
+
+          <div class="scroll"></div>
+          <div class="knob"></div>
+
+          <!-- 仓库网格 9×6, GRID 8/18, SLOT 18 -->
+          <div class="slot" style="left:42px;  top:44px;"></div>
+          <div class="slot" style="left:78px;  top:44px;"></div>
+          <div class="slot" style="left:114px; top:44px;"></div>
+          <div class="slot" style="left:150px; top:44px;"></div>
+          <div class="slot" style="left:186px; top:44px;"></div>
+          <div class="slot" style="left:222px; top:44px;"></div>
+          <div class="slot" style="left:258px; top:44px;"></div>
+          <div class="slot" style="left:294px; top:44px;"></div>
+          <div class="slot" style="left:330px; top:44px;"></div>
+
+          <div class="slot" style="left:42px;  top:80px;"></div>
+          <div class="slot" style="left:78px;  top:80px;"></div>
+          <div class="slot" style="left:114px; top:80px;"></div>
+          <div class="slot" style="left:150px; top:80px;"></div>
+          <div class="slot" style="left:186px; top:80px;"></div>
+          <div class="slot" style="left:222px; top:80px;"></div>
+          <div class="slot" style="left:258px; top:80px;"></div>
+          <div class="slot" style="left:294px; top:80px;"></div>
+          <div class="slot" style="left:330px; top:80px;"></div>
+
+          <div class="slot" style="left:42px;  top:116px;"></div>
+          <div class="slot" style="left:78px;  top:116px;"></div>
+          <div class="slot" style="left:114px; top:116px;"></div>
+          <div class="slot" style="left:150px; top:116px;"></div>
+          <div class="slot" style="left:186px; top:116px;"></div>
+          <div class="slot" style="left:222px; top:116px;"></div>
+          <div class="slot" style="left:258px; top:116px;"></div>
+          <div class="slot" style="left:294px; top:116px;"></div>
+          <div class="slot" style="left:330px; top:116px;"></div>
+
+          <div class="slot" style="left:42px;  top:152px;"></div>
+          <div class="slot" style="left:78px;  top:152px;"></div>
+          <div class="slot" style="left:114px; top:152px;"></div>
+          <div class="slot" style="left:150px; top:152px;"></div>
+          <div class="slot" style="left:186px; top:152px;"></div>
+          <div class="slot" style="left:222px; top:152px;"></div>
+          <div class="slot" style="left:258px; top:152px;"></div>
+          <div class="slot" style="left:294px; top:152px;"></div>
+          <div class="slot" style="left:330px; top:152px;"></div>
+
+          <div class="slot" style="left:42px;  top:188px;"></div>
+          <div class="slot" style="left:78px;  top:188px;"></div>
+          <div class="slot" style="left:114px; top:188px;"></div>
+          <div class="slot" style="left:150px; top:188px;"></div>
+          <div class="slot" style="left:186px; top:188px;"></div>
+          <div class="slot" style="left:222px; top:188px;"></div>
+          <div class="slot" style="left:258px; top:188px;"></div>
+          <div class="slot" style="left:294px; top:188px;"></div>
+          <div class="slot" style="left:330px; top:188px;"></div>
+
+          <div class="slot" style="left:42px;  top:224px;"></div>
+          <div class="slot" style="left:78px;  top:224px;"></div>
+          <div class="slot" style="left:114px; top:224px;"></div>
+          <div class="slot" style="left:150px; top:224px;"></div>
+          <div class="slot" style="left:186px; top:224px;"></div>
+          <div class="slot" style="left:222px; top:224px;"></div>
+          <div class="slot" style="left:258px; top:224px;"></div>
+          <div class="slot" style="left:294px; top:224px;"></div>
+          <div class="slot" style="left:330px; top:224px;"></div>
+
+          <!-- 玩家背包 3×9, INV_TOP=139 -->
+          <div class="slot" style="left:42px;  top:286px;"></div>
+          <div class="slot" style="left:78px;  top:286px;"></div>
+          <div class="slot" style="left:114px; top:286px;"></div>
+          <div class="slot" style="left:150px; top:286px;"></div>
+          <div class="slot" style="left:186px; top:286px;"></div>
+          <div class="slot" style="left:222px; top:286px;"></div>
+          <div class="slot" style="left:258px; top:286px;"></div>
+          <div class="slot" style="left:294px; top:286px;"></div>
+          <div class="slot" style="left:330px; top:286px;"></div>
+
+          <div class="slot" style="left:42px;  top:322px;"></div>
+          <div class="slot" style="left:78px;  top:322px;"></div>
+          <div class="slot" style="left:114px; top:322px;"></div>
+          <div class="slot" style="left:150px; top:322px;"></div>
+          <div class="slot" style="left:186px; top:322px;"></div>
+          <div class="slot" style="left:222px; top:322px;"></div>
+          <div class="slot" style="left:258px; top:322px;"></div>
+          <div class="slot" style="left:294px; top:322px;"></div>
+          <div class="slot" style="left:330px; top:322px;"></div>
+
+          <div class="slot" style="left:42px;  top:358px;"></div>
+          <div class="slot" style="left:78px;  top:358px;"></div>
+          <div class="slot" style="left:114px; top:358px;"></div>
+          <div class="slot" style="left:150px; top:358px;"></div>
+          <div class="slot" style="left:186px; top:358px;"></div>
+          <div class="slot" style="left:222px; top:358px;"></div>
+          <div class="slot" style="left:258px; top:358px;"></div>
+          <div class="slot" style="left:294px; top:358px;"></div>
+          <div class="slot" style="left:330px; top:358px;"></div>
+
+          <!-- 快捷栏 y = INV_TOP+58 = 197 -->
+          <div class="slot" style="left:42px;  top:402px;"></div>
+          <div class="slot" style="left:78px;  top:402px;"></div>
+          <div class="slot" style="left:114px; top:402px;"></div>
+          <div class="slot" style="left:150px; top:402px;"></div>
+          <div class="slot" style="left:186px; top:402px;"></div>
+          <div class="slot" style="left:222px; top:402px;"></div>
+          <div class="slot" style="left:258px; top:402px;"></div>
+          <div class="slot" style="left:294px; top:402px;"></div>
+          <div class="slot" style="left:330px; top:402px;"></div>
+
+          <!-- 锁定示例: 快捷栏第 1、2 格 -->
+          <div class="lock" style="left:42px; top:402px;"></div>
+          <div class="lock" style="left:78px; top:402px;"></div>
+
+          <!-- 标号 -->
+          <div class="pin" style="left:4px;   top:146px;">1</div>
+          <div class="pin" style="left:196px; top:19px;">2</div>
+          <div class="pin" style="left:186px; top:126px;">3</div>
+          <div class="pin" style="left:378px; top:266px;">4</div>
+          <div class="pin" style="left:422px; top:120px;">5</div>
+          <div class="pin" style="left:186px; top:330px;">6</div>
+        </div>
+
+        <ol class="legend">
+          <li><span class="n">1</span><span><b>按钮列</b>收纳 · 排序字段 · 升降序 · 自动聚焦 · 自动补货。悬停有说明。</span></li>
+          <li><span class="n">2</span><span><b>搜索框</b>支持拼音、首字母缩写、中英混。默认自动聚焦。</span></li>
+          <li><span class="n">3</span><span><b>仓库网格 9×6</b>这些不是真槽位，是按服务端发来的分页数据画的 —— 这正是「无限种类」能成立的原因。</span></li>
+          <li><span class="n">4</span><span><b>滚动条</b>放在面板<em>内部</em>，可以拖，也可以直接滚滚轮。</span></li>
+          <li><span class="n">5</span><span><b>标签列</b>第一格是「全部」，往下是自定义标签，最后是新建按钮。</span></li>
+          <li><span class="n">6</span><span><b>玩家背包 36 格</b>这才是真槽位。金色高亮的是<a href="#lock">锁定格</a>。</span></li>
+        </ol>
+      </div>
+
+      <h3>左侧那五个按钮</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>位置</th><th>按钮</th><th>行为</th></tr></thead>
+          <tbody>
+            <tr><td class="k">第 1 个</td><td class="k">收纳</td><td class="d"><strong>左键</strong>执行收纳，<strong>右键</strong>切换模式。深绿色 = 当前是「仅补充已有」。</td></tr>
+            <tr><td class="k">第 2 个</td><td class="k">排序字段</td><td class="d">点一下换一种：名字 → 数量 → 类型 → 时间，循环。</td></tr>
+            <tr><td class="k">第 3 个</td><td class="k">升 / 降序</td><td class="d">与上一个组合使用。排序随存档记住。</td></tr>
+            <tr><td class="k">第 4 个</td><td class="k">自动聚焦</td><td class="d">开界面时是否直接把光标放进搜索框。点一下就写回配置文件，重启仍记得。</td></tr>
+            <tr><td class="k">第 5 个</td><td class="k">自动补货</td><td class="d">本玩家的开关，只影响<a href="#lock">中键锁定的格</a>。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== 鼠标操作 ===================== -->
+    <section id="mouse">
+      <h2>鼠标操作</h2>
+      <p class="sub">仓库格、背包格、标签列各有一套，互不干扰。</p>
+
+      <h3>在仓库格上</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>操作</th><th>结果</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><kbd>左键</kbd></td><td class="d">取一组到光标上。</td></tr>
+            <tr><td class="k"><kbd>右键</kbd></td><td class="d">取<strong>一个</strong>到光标上。连点会往同一堆上累加，直到堆叠上限。手上已经拿着东西也照样是取，不会变成存回。</td></tr>
+            <tr><td class="k"><kbd>Shift</kbd> + <kbd>左键</kbd></td><td class="d">取一组<strong>直接进背包</strong>。背包塞不下的部分原样退回仓库，绝不丢。</td></tr>
+            <tr><td class="k"><kbd>Shift</kbd> + 按住左键划过</td><td class="d">批量取出。划过谁取谁，取过的格先空着，松手才统一按当前排序重排。</td></tr>
+            <tr><td class="k">手持物品 <kbd>左键</kbd></td><td class="d">整组存入。正在看某个自定义标签时，存进去的东西自动归到该标签。</td></tr>
+            <tr><td class="k"><kbd>滚轮</kbd></td><td class="d">上下翻一行。</td></tr>
+            <tr><td class="k">悬停</td><td class="d">显示原版提示框，末尾多一行精确数量（不是缩写）。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>在下半部分的背包格上</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>操作</th><th>结果</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><kbd>中键</kbd></td><td class="d">锁定 / 解锁这一格。锁定格整格淡金高亮，右上角一个小挂锁。</td></tr>
+            <tr><td class="k"><kbd>Shift</kbd> + <kbd>左键</kbd></td><td class="d">整格存进仓库（原版的快速移动）。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>键盘</h3>
+      <ul>
+        <li><kbd>回车</kbd> —— 立即按当前关键字搜索（平时停手 150 毫秒会自动搜）。</li>
+        <li><kbd>E</kbd> —— <strong>搜索框里有字时被吞掉</strong>，字会打进搜索框（否则搜「egg」打到 e 界面就没了）；搜索框是空的时候按原版习惯关闭界面。</li>
+        <li><kbd>Esc</kbd> —— 关闭界面；正在改标签名时则是取消。</li>
+      </ul>
+    </section>
+
+    <!-- ===================== 搜索 ===================== -->
+    <section id="search">
+      <h2>搜索与排序</h2>
+      <p class="sub">用的是 PinIn 引擎 —— 和 NEI / JEI 中文搜索同一套。</p>
+
+      <p>
+        每一行物品的搜索索引 = <strong>显示名 + 完整提示框文字</strong>，转小写、去掉颜色码。
+        用整个提示框而不只是 Lore，是为了让附魔、属性、耐久这些由模组动态加的行也能被搜到。
+      </p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>输入</th><th>能匹配到</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><code>tiedin</code></td><td class="d">铁锭 —— 全拼</td></tr>
+            <tr><td class="k"><code>td</code></td><td class="d">铁锭、弹弓… —— 首字母缩写</td></tr>
+            <tr><td class="k"><code>铁</code></td><td class="d">所有名字或提示框里带「铁」的</td></tr>
+            <tr><td class="k"><code>fortune</code></td><td class="d">带时运附魔的工具 —— 命中的是提示框里的附魔行</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <span class="lbl">换了语言之后</span>
+        <p>索引是存物品时算好的。改了游戏语言、或者装了会改物品名的模组之后，跑一次 <code class="cmd">/psreload</code> 重建索引。</p>
+      </div>
+
+      <h3>排序</h3>
+      <p>四种字段：<strong>名字</strong>、<strong>数量</strong>、<strong>类型</strong>、<strong>时间</strong>（首次放入的先后），各自可升可降。选择随存档记住，重连回来还是那个。</p>
+    </section>
+
+    <!-- ===================== 标签 ===================== -->
+    <section id="tabs">
+      <h2>标签分类</h2>
+      <p class="sub">面板右外缘那一列。最多 15 个自定义标签。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>操作</th><th>目标</th><th>结果</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><kbd>左键</kbd></td><td class="k">「全部」格</td><td class="d">切到全部视图（不过滤）。</td></tr>
+            <tr><td class="k"><kbd>右键</kbd></td><td class="k">「全部」格</td><td class="d">在「全部」和「<strong>未分类</strong>」之间来回切 —— 找刚收进来还没归类的东西就靠它。</td></tr>
+            <tr><td class="k"><kbd>左键</kbd></td><td class="k">某个标签</td><td class="d">只看这个标签下的物品。此时存进去的新东西会自动归到它名下。</td></tr>
+            <tr><td class="k">手持物品 <kbd>左键</kbd></td><td class="k">某个标签</td><td class="d">存入并归到该标签。点「全部」格则是<strong>取消归类</strong>。</td></tr>
+            <tr><td class="k"><kbd>右键</kbd></td><td class="k">某个标签</td><td class="d">重命名，最长 16 字。标签格上显示名字的<strong>首字</strong>；没改过名就显示序号。</td></tr>
+            <tr><td class="k"><kbd>Shift</kbd> + <kbd>右键</kbd></td><td class="k">某个标签</td><td class="d">删除该标签（里面的物品不会没，只是回到未分类）。</td></tr>
+            <tr><td class="k"><kbd>中键</kbd></td><td class="k">某个标签</td><td class="d">输入新序号，把它挪到那个位置。</td></tr>
+            <tr><td class="k"><kbd>左键</kbd></td><td class="k">「+」</td><td class="d">新建一个标签。已有 15 个时这个按钮就不出现了。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== 收纳 ===================== -->
+    <section id="deposit">
+      <h2>收纳模式</h2>
+      <p class="sub"><kbd>F</kbd> 键和界面左上角那个按钮，执行的都是当前模式。右键那个按钮切换模式。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>模式</th><th>收什么</th><th>不收什么</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="k">全部收纳<br><span style="color:var(--faint);font-size:.82em">按钮为常态深灰</span></td>
+              <td class="d">背包里<strong>所有</strong>格子（含快捷栏）。</td>
+              <td class="d">锁定格。</td>
+            </tr>
+            <tr>
+              <td class="k">仅补充已有<br><span style="color:var(--faint);font-size:.82em">按钮为深绿</span></td>
+              <td class="d">只收<strong>仓库里已经有的种类</strong> —— 泰拉瑞亚那种「快速堆叠」。</td>
+              <td class="d">快捷栏（第 0–8 格）、锁定格、仓库里没有的新种类。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        两种模式下，已归类过的物品都会<strong>合并回它原来的标签</strong>，只有全新的种类才落到未分类。
+      </p>
+    </section>
+
+    <!-- ===================== 锁定格 ===================== -->
+    <section id="lock">
+      <h2>锁定格与自动补货</h2>
+      <p class="sub">在界面下半部分的背包格上按 <kbd>中键</kbd> 就锁定了。这是「食物 / 火把 / 建材永远不断」的做法。</p>
+
+      <h3>锁定格享受三件事</h3>
+      <ul>
+        <li><strong>一键收纳跳过它。</strong>无论哪种收纳模式都不会把它收走。</li>
+        <li><strong>开关界面时自动补满。</strong>顺带把背包其他格里的同种物品收进仓库 —— 免得一样东西散在好几格。</li>
+        <li><strong>用掉就自动补。</strong>每 3 tick 检查一次，发现数量变少就从仓库补到堆叠上限。仓库有多少补多少。</li>
+      </ul>
+
+      <div class="note">
+        <span class="lbl">两个开关，都得开着才生效</span>
+        <p><strong>服务端总开关</strong> —— <code>portablestorage-common.toml</code> 里的 <code>autoRestock</code>，默认开。</p>
+        <p><strong>每玩家开关</strong> —— 界面左侧按钮列最下面那个。</p>
+        <p>另外，<strong>打开仓库界面期间不触发补货</strong> —— 你正在存取，别打架。</p>
+      </div>
+
+      <p>换成别的物品、或者数量变多了，都不算「被消耗」，不会触发补货。空着的锁定格也不动。</p>
+    </section>
+
+    <!-- ===================== 磁铁 ===================== -->
+    <section id="magnet">
+      <h2>磁铁</h2>
+      <p class="sub"><kbd>K</kbd> 键切档，动作栏上给提示。档位随存档记住。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>档位</th><th>行为</th></tr></thead>
+          <tbody>
+            <tr><td class="k">关</td><td class="d">什么也不做。</td></tr>
+            <tr><td class="k">优先进背包</td><td class="d">先往背包塞，塞不下的部分自动转进仓库。</td></tr>
+            <tr><td class="k">直接进仓库</td><td class="d">全部越过背包，直接入库。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ul>
+        <li>半径由配置文件里的 <code>magnetRadius</code> 决定，默认 <strong>32 格</strong>，可调 1–128。</li>
+        <li>每 3 tick 扫一次（拾取延迟 ≤ 150 毫秒，无感）。</li>
+        <li><strong>跳过还在拾取冷却里的掉落物</strong> —— 顺带也避开了那些「永久不可拾取」的展示物和任务物品。</li>
+        <li>只收走能收的部分，剩下的留在地上，不会凭空消失。</li>
+      </ul>
+    </section>
+
+    <!-- ===================== vacuum ===================== -->
+    <section id="vacuum">
+      <h2>收取附近容器</h2>
+      <p class="sub"><code class="cmd">/vacuum</code>（别名 <code class="cmd">/sweep</code>）。也有一个默认不绑定的快捷键。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>写法</th><th>范围</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><code class="cmd">/vacuum</code></td><td class="d">服务端<strong>模拟距离内的全部容器</strong>。</td></tr>
+            <tr><td class="k"><code class="cmd">/vacuum 32</code></td><td class="d">半径 32 格。可填 1–256。</td></tr>
+            <tr><td class="k"><code class="cmd">/vacuum 32 chest</code></td><td class="d">半径 32 格内，只收方块 id 里含 <code>chest</code> 的 —— 这一条会同时命中原版箱子、陷阱箱和各种模组箱子。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>关键字有补全：<code>chest</code>、<code>barrel</code>、<code>shulker</code>、<code>hopper</code>、<code>furnace</code>、<code>dispenser</code>、<code>dropper</code>、<code>crate</code>。</p>
+
+      <h3>会收</h3>
+      <ul>
+        <li>方块容器 —— 走 Forge 的物品处理能力，<strong>六个面都问一遍</strong>，因为很多模组机器只对特定面暴露接口。</li>
+        <li>实体容器 —— 箱子矿车、漏斗矿车、运输船。</li>
+        <li><strong>Lootr 的战利品箱</strong>，包括从来没人打开过的。见<a href="#compat">模组兼容</a>。</li>
+      </ul>
+
+      <h3>不会收</h3>
+      <ul>
+        <li>生物身上的装备 —— 刻意只认实现了容器接口的实体，否则会把僵尸的盔甲、甚至别的玩家的装备一并扒下来。</li>
+        <li>机器里「不允许取出」的格 —— 熔炉燃料格、机器输入格之类会拒绝，照它的规矩来，不会把正在跑的机器掏停。</li>
+        <li>没加载的区块 —— 不会为了这条指令去生成新区块。</li>
+      </ul>
+
+      <div class="note hard">
+        <span class="lbl">这条指令没有确认</span>
+        <p>无参形态一下就掏空视野内所有箱子，<strong>没有撤销</strong>。快捷键之所以默认不绑定就是这个原因。</p>
+      </div>
+    </section>
+
+    <!-- ===================== 中键取方块 ===================== -->
+    <section id="pick">
+      <h2>中键取方块</h2>
+      <p class="sub">指着一个方块按中键，背包里没有的话，直接从仓库掏一组到快捷栏并选中。</p>
+      <ul>
+        <li><strong>背包里有的时候不插手</strong> —— 那是原版自己的活（把它换到快捷栏），再掺一脚只会打架。</li>
+        <li><strong>创造模式不插手</strong> —— 原版本来就直接给。</li>
+        <li>用原版那套「这个方块对应哪件物品」的规则，所以台阶、作物、含水方块之类的特例不会取错。</li>
+        <li>快捷栏满了就占用当前选中格，被挤掉的东西先塞背包，背包也满就退回仓库 —— <strong>绝不丢</strong>。</li>
+        <li>仓库里也没有 → 什么都不发生，和原版「翻不到就没反应」一致。</li>
+      </ul>
+    </section>
+
+    <!-- ===================== 指令: 仓库 ===================== -->
+    <section id="cmd-storage">
+      <h2>仓库维护指令</h2>
+      <p class="sub">所有指令都是<strong>权限等级 0</strong> —— 谁都能用，单人存档也不需要开作弊。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>指令</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="k"><code class="cmd">/psreload</code><br><code class="cmd">/psreindex</code></td>
+              <td class="d">重建搜索索引。改了游戏语言、装了改物品名的模组之后跑一次。会报告更新了几项、跳过了几项。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/vacuum</code> <span style="color:var(--faint)">[范围] [容器类型]</span><br><code class="cmd">/sweep</code></td>
+              <td class="d">把附近容器里的东西收进仓库。详见<a href="#vacuum">上一节</a>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== 指令: 便捷 ===================== -->
+    <section id="cmd-util">
+      <h2>便捷指令</h2>
+      <p class="sub">全部只作用于使用者本人，效果随存档保存 —— 死亡、换维度、重连都不会丢。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>指令</th><th>参数</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="k"><code class="cmd">/fly</code></td>
+              <td class="k">—</td>
+              <td class="d">飞行开关。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/flyspeed</code></td>
+              <td class="k">0.1 – 50</td>
+              <td class="d">飞行速度倍数。<code>1</code> 就是原版速度。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/god</code></td>
+              <td class="k">—</td>
+              <td class="d">无敌开关：免疫一切伤害（坠落、火、虚空都拦得住）、<strong>攻击必杀</strong>、常驻饱食、自动清掉负面效果。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/minespeed</code><br><code class="cmd">/instabreak</code><br><code class="cmd">/insta</code></td>
+              <td class="k">—<br><code>on</code> / <code>off</code><br>1 – 10000</td>
+              <td class="d">挖掘倍速，<strong>并且空手也能挖出掉落物</strong>。无参 = 开关切换（倍数沿用上次的）；带数字 = 设倍数并开启。默认 5 倍。<br><strong>实际有上限</strong>，见<a href="#limits">已知上限</a>。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/aura</code></td>
+              <td class="k">—<br><code>on</code> / <code>off</code><br>1 – 128</td>
+              <td class="d">杀怪光环：敌对生物一进半径就死。默认 10 格。击杀算在你头上，所以<strong>掉落、经验、抢夺附魔、任务统计都正常</strong>。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/repair</code></td>
+              <td class="k">—</td>
+              <td class="d">修复手中物品。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/repair all</code></td>
+              <td class="k">—</td>
+              <td class="d">修复背包 + 盔甲 + 副手里的全部装备。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/repair eternal</code></td>
+              <td class="k">—</td>
+              <td class="d">给手中物品切换「不可破坏」标记，永久耐久。再执行一次取消。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/setcount</code></td>
+              <td class="k">1 – 127</td>
+              <td class="d">改手中物品的数量。<strong>127 是协议上限</strong>，不是随便定的，见<a href="#limits">已知上限</a>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <span class="lbl">杀怪光环会杀谁</span>
+        <p>三条命中任意一条即可：原版认定的敌对生物；<strong>正在攻击你的生物</strong>（CustomNPCs 的敌对 NPC 走这条）；被你惹毛的中立生物。</p>
+        <p>村民、动物、驯服的宠物、铁傀儡、其他玩家三条都不沾 —— 天然安全。商人 NPC 不会把你设成攻击目标，所以也不会被误杀。</p>
+      </div>
+    </section>
+
+    <!-- ===================== 客户端指令 ===================== -->
+    <section id="cmd-client">
+      <h2>客户端指令</h2>
+      <p class="sub">纯客户端效果，联机也能用，<strong>不要求服务端装本 mod</strong>。</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>指令</th><th>参数</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="k"><code class="cmd">/glow</code></td>
+              <td class="k">—<br>4 – 128</td>
+              <td class="d">附近掉落物上方显示浮空名牌（名字 + 数量），<strong>穿墙可见</strong>、永远正对镜头。无参 = 开关切换；带数字 = 设半径并开启。默认开、半径 32 格。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>名牌底色的不透明度跟随原版的「文字背景」设置。</p>
+    </section>
+
+    <!-- ===================== 配置 ===================== -->
+    <section id="config">
+      <h2>配置文件</h2>
+      <p class="sub">在存档或整合包的 <code>config/</code> 目录下。<strong>没有任何容量相关的项</strong> —— 仓库无上限，那不是一个可配置的东西。</p>
+
+      <h3>portablestorage-common.toml</h3>
+      <p class="sub" style="margin-bottom:1rem">影响服务端行为，联机时以服务端的为准。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>项</th><th>默认</th><th>范围</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><code>magnet.magnetRadius</code></td><td class="k">32</td><td class="k">1 – 128</td><td class="d">磁铁吸取半径，单位格。</td></tr>
+            <tr><td class="k"><code>general.autoRestock</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="d">自动补货总开关。关掉之后每玩家的界面开关也失效。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>portablestorage-client.toml</h3>
+      <p class="sub" style="margin-bottom:1rem">纯客户端偏好，界面里能即时切换并写回文件。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>项</th><th>默认</th><th>范围</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><code>client.autoFocusSearch</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="d">开界面时自动聚焦搜索框，可以立即打字。界面里点第 4 个按钮也能切。</td></tr>
+            <tr><td class="k"><code>glow.enabled</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="d">掉落物浮空名牌。<code class="cmd">/glow</code> 可切换。</td></tr>
+            <tr><td class="k"><code>glow.radius</code></td><td class="k">32</td><td class="k">4 – 128</td><td class="d">名牌生效半径，单位格。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>数据存在哪</h3>
+      <p>
+        全服一份，在 <code>&lt;存档&gt;/data/portablestorage.dat</code>，挂在主世界上。
+        每个玩家一座仓库。<strong>锁定格、收纳模式、当前标签、排序、磁铁档位、无敌 / 挖掘 / 光环状态</strong>
+        统统存在这里，不用玩家实体的 NBT —— 所以死亡、换维度、重连都不会丢。
+      </p>
+    </section>
+
+    <!-- ===================== 兼容 ===================== -->
+    <section id="compat">
+      <h2>模组兼容</h2>
+      <p class="sub">两个可选集成，都做成「拿不到就整套静默关闭」，绝不影响仓库本身。</p>
+
+      <h3>CustomNPCs —— 商人交易算上仓库</h3>
+      <ul>
+        <li>和商人交易时，<strong>货币可以从随身仓库出</strong>。背包优先扣，不够的从仓库补，绝不重复扣。</li>
+        <li>交易界面悬停某组交易时，所需货币那里显示「<strong>背包 + 随身仓库</strong>」的合计数，一眼知道够不够。</li>
+        <li>「算不算同一件东西」的规则一律借 CustomNPCs 自己的判定，忽略耐久 / 忽略 NBT 都听它的，保证零分歧。</li>
+        <li>编译期完全不依赖 CustomNPCs。没装就当没这回事。</li>
+      </ul>
+
+      <h3>Lootr —— <code class="cmd">/vacuum</code> 也能收战利品箱</h3>
+      <ul>
+        <li>Lootr 的箱子每个玩家一份、<strong>亲手打开那刻才生成</strong>，没开过的按普通容器读就是空的。<code class="cmd">/vacuum</code> 会现场生成属于你的那一份。</li>
+        <li>生成完会把你记为「已开启」 —— 所以事后再手动开一次<strong>不会再拿到第二份</strong>。</li>
+      </ul>
+    </section>
+
+    <!-- ===================== 上限 ===================== -->
+    <section id="limits">
+      <h2>已知上限</h2>
+      <p class="sub">这些数字都不是随便定的，各有各的理由。</p>
+
+      <h3>挖掘倍速最快约 2.5 块 / 秒</h3>
+      <p>
+        <code class="cmd">/minespeed</code> 参数收到 10000，但<strong>倍数很早就不再起作用</strong>。
+        代码把单 tick 的破坏进度封在 0.95 —— 必须小于 1，一旦到 1，原版就会走「当场拆掉」那条不设冷却的分支，
+        按住鼠标扫过去会一路连拆。
+      </p>
+
+      <div class="ledger">
+        <div><span>累积进度到 1（0.95 → 1.90）</span><span>2 tick</span></div>
+        <div><span>原版挖断后的强制冷却</span><span>5 tick</span></div>
+        <div><span>切到下一块时那一 tick 不累进度</span><span>1 tick</span></div>
+        <div class="sum"><span>每块合计</span><span>8 tick ≈ 0.4 秒</span></div>
+      </div>
+
+      <p>那 5 tick 的冷却是<strong>原版的</strong>，不是这个 mod 加的。封顶公式是「速度 ≤ 硬度 × 30 × 0.95」，反推出倍数从哪里开始失效：</p>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>方块</th><th>硬度</th><th>工具</th><th>倍数超过这个数就完全无效</th></tr></thead>
+          <tbody>
+            <tr><td class="k">泥土</td><td class="k">0.5</td><td class="k">铁锹</td><td class="d"><strong>约 2.4 ×</strong></td></tr>
+            <tr><td class="k">石头</td><td class="k">1.5</td><td class="k">铁镐</td><td class="d"><strong>约 7.1 ×</strong></td></tr>
+            <tr><td class="k">深板岩</td><td class="k">3</td><td class="k">钻石镐</td><td class="d"><strong>约 10.7 ×</strong></td></tr>
+            <tr><td class="k">黑曜石</td><td class="k">50</td><td class="k">钻石镐</td><td class="d">约 178 ×</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>默认就是 5 倍。也就是说对石头，<code>/minespeed 5</code> 和 <code>/minespeed 10000</code> 挖起来<strong>一模一样</strong>。要更快只能改代码，绕开原版那 5 tick 冷却。</p>
+
+      <h3>其他</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>限制</th><th>数值</th><th>为什么</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="k"><code class="cmd">/setcount</code></td>
+              <td class="k">127</td>
+              <td class="d">1.20.1 在网络上把物品栈数量写成<strong>一个字节</strong>，再大客户端就显示错了。</td>
+            </tr>
+            <tr>
+              <td class="k">自定义标签</td>
+              <td class="k">15 个</td>
+              <td class="d">标签列画在面板右外缘，再多就顶出屏幕了。</td>
+            </tr>
+            <tr>
+              <td class="k">磁铁半径</td>
+              <td class="k">128 格</td>
+              <td class="d">超出模拟距离的实体压根没加载，查了也是空。</td>
+            </tr>
+            <tr>
+              <td class="k">杀怪光环半径</td>
+              <td class="k">128 格</td>
+              <td class="d">同上。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/vacuum</code> 半径</td>
+              <td class="k">256 格</td>
+              <td class="d">按区块扫，再大也只是扫到一堆没加载的区块。</td>
+            </tr>
+            <tr>
+              <td class="k">仓库物品种类</td>
+              <td class="k">无上限</td>
+              <td class="d">这是这个 mod 的立身之本。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note hard">
+        <span class="lbl">游戏跑着的时候别换 jar</span>
+        <p>
+          Forge 是用到才加载类的。换掉 jar 之后，所有尚未加载过的类会永久报找不到，
+          表现出来就是「某个功能突然失灵」。
+        </p>
+        <p><strong>遇到运行期的怪 bug，先比对 jar 的修改时间和游戏启动时间。</strong></p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <span>随身仓库 PortableStorage 2.0.0</span>
+    <span>Minecraft 1.20.1 · MinecraftForge 47.4.0</span>
+    <span>作者 UniqueBitter</span>
+  </footer>
+
+</div>
+</body>
+</html>
