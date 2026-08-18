@@ -58,9 +58,16 @@ ltd/mc233/
     MagnetRouter       磁铁分流的纯算术(可单测)
   menu/                PortableStorageMenu —— 只管界面里那 36 格玩家背包
   net/                 SimpleChannel + 各消息 record
-  server/              指令 / 无敌 / 磁铁 / 自动补货 的事件处理器
-  client/              界面、按钮、浮空名牌、CNPC 交易覆盖
-  compat/              CustomNPCs 集成(全反射)
+  server/
+    PsCommands         全部指令(权限等级都是 0, 由 LEVEL 一个常量控制)
+    ContainerVacuum    /vacuum —— 把附近容器扫进仓库
+    MagnetHandler      磁铁
+    RestockHandler     锁定格自动补货
+    MineSpeedHandler   /minespeed 挖掘倍速
+    AuraHandler        /aura 杀怪光环
+    GodHandler         /god
+  client/              界面、按钮、浮空名牌、CNPC 交易 tooltip
+  compat/              CustomNPCs 与 Lootr 集成(全反射)
   mixin/               MixinNoppesUtilPlayer —— 唯一的 mixin
 ```
 
@@ -102,6 +109,19 @@ persistent NBT。好处是死亡、换维度、重连都不会丢。改完记得
   进了类路径就盖掉 MC 那份, 启动即 `NoSuchMethodError: Int2ObjectMap.computeIfAbsent`。
   `PinInUtilTest` 就是这条决定的护栏 —— 它跑在钉死的 8.5.12 上。
 - **`processResources` 要显式 `filteringCharset = "UTF-8"`**, 否则 `expand()` 用系统编码, 中文变乱码。
+- **mixin 配置必须声明在 jar 清单的 `MixinConfigs` 属性里**(见 `build.gradle.kts` 的 `jar.manifest`)。
+  `mods.toml` 的 `[[mixins]]` 是 NeoForge / 1.20.4+ 的写法, Forge 47.x **静默忽略** ——
+  不报错、不记日志, 只表现为 mixin 不生效。CNPC 集成因此白坏了好几轮。
+- **别在游戏运行时替换 jar。** Forge 用到才加载类, 换掉 jar 后所有尚未加载的类永久
+  `ClassNotFoundException`, 表现为"某个功能突然失灵"(磁铁中过两次)。
+  `PortableStorage.preloadHotPathClasses` 是为此加的护栏, 但新加的类仍然躲不过 ——
+  **用户报运行期怪 bug 时, 先比对 jar 修改时间和游戏启动时间**, 别一头扎进代码里。
+
+### 扫方块实体不能只看 `chunk.getBlockEntities()`
+1.20.1 的区块**按需实例化**方块实体: 从磁盘读进来时它们只是待创建列表里的 NBT, 得有人问过
+`getBlockEntity(pos)` 才真正建出来。箱子不是每 tick 跑的方块实体, 服务端很可能一直没建它 ——
+那个 map 里就没有它。`ContainerVacuum` 因此改成扫方块状态(`section.maybeHas(BlockState::hasBlockEntity)`
+先排掉整段, 再对命中的格子调 `level.getBlockEntity`)。
 
 ## CustomNPCs 集成
 
@@ -122,6 +142,13 @@ persistent NBT。好处是死亡、换维度、重连都不会丢。改完记得
 
 客户端没有仓库数据, 但 CNPC 的界面在客户端调 `compareItems` 决定显示"足够"还是红色的"缺少物品"。
 所以打开交易界面时向服务端问一次全部货币的合计数, 存进 `CnpcTradeCache`, 客户端的判定和覆盖显示都读它。
+
+## Lootr 集成
+
+`/vacuum` 对结构战利品箱要特殊处理。Lootr 的箱子**每个玩家一份、亲手打开那刻才生成**,
+没开过的箱子按普通容器读就是空的。`LootrCompat` 借它的 `ILootBlockEntity.unpackLootTable`
+现场生成那一份。**生成完必须把玩家记进 `getOpeners()` 并 `setOpened(true)`** ——
+不记的话玩家再手动开一次还能拿第二份, 等于刷物品。
 
 ## 写代码的约定
 

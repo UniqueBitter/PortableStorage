@@ -22,8 +22,8 @@ import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.PsNetwork;
 import ltd.mc233.server.AuraHandler;
 import ltd.mc233.server.GodHandler;
-import ltd.mc233.server.InstaBreakHandler;
 import ltd.mc233.server.MagnetHandler;
+import ltd.mc233.server.MineSpeedHandler;
 import ltd.mc233.server.PsCommands;
 import ltd.mc233.server.RestockHandler;
 
@@ -64,7 +64,7 @@ public final class PortableStorage {
         forgeBus.register(GodHandler.class);
         forgeBus.register(MagnetHandler.class);
         forgeBus.register(RestockHandler.class);
-        forgeBus.register(InstaBreakHandler.class); // 两端都要挂: 挖掘速度客户端也得算
+        forgeBus.register(MineSpeedHandler.class); // 两端都要挂: 挖掘速度客户端也得算
         forgeBus.register(AuraHandler.class);
     }
 
@@ -87,7 +87,7 @@ public final class PortableStorage {
             "ltd.mc233.core.PinInUtil", "ltd.mc233.core.ClientFlags", "ltd.mc233.data.StackKey",
             "ltd.mc233.data.StorageEntry", "ltd.mc233.data.PlayerStorage", "ltd.mc233.data.StorageSavedData",
             "ltd.mc233.server.MagnetHandler", "ltd.mc233.server.RestockHandler", "ltd.mc233.server.AuraHandler",
-            "ltd.mc233.server.InstaBreakHandler", "ltd.mc233.server.GodHandler", "ltd.mc233.compat.CnpcCompat",
+            "ltd.mc233.server.MineSpeedHandler", "ltd.mc233.server.GodHandler", "ltd.mc233.compat.CnpcCompat",
             "ltd.mc233.compat.CnpcTradeCache", "ltd.mc233.compat.StorageItemSource",
             // 拼音引擎: 它在网络线程里首次加载, 是最容易踩到上述问题的地方
             "me.towdium.pinin.PinIn" };

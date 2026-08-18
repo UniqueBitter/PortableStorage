@@ -23,9 +23,9 @@ import ltd.mc233.net.PsNetwork;
  * 倍速就没有这些毛病: 单 tick 进度始终不到 1, 从头到尾走原版那条普通路径, 两端算法完全一致。
  * 硬方块和软方块的手感差异也保留着 —— 只是整体快了。
  */
-public final class InstaBreakHandler {
+public final class MineSpeedHandler {
 
-    private InstaBreakHandler() {}
+    private MineSpeedHandler() {}
 
     public static final int DEFAULT_MULTIPLIER = 5;
 

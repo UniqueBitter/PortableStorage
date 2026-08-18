@@ -4,6 +4,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,7 +20,6 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import ltd.mc233.core.StorageService;
-
 
 /** 服务端指令。/glow 是纯客户端显示, 注册在客户端那边(见 PsClientEvents)。 */
 public final class PsCommands {
@@ -133,8 +134,8 @@ public final class PsCommands {
 
     // ===== 仓库 =====
 
-    private static int reindex(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int reindex(CommandContext<CommandSourceStack> ctx)
+        throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         int[] r = StorageService.reindex(p);
         msg(ctx.getSource(), "搜索索引重建完成: " + r[0] + " 项已更新" + (r[1] > 0 ? ", " + r[1] + " 项跳过" : ""),
@@ -143,7 +144,7 @@ public final class PsCommands {
     }
 
     private static int vacuum(CommandSourceStack src, int radius, String filter)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         ContainerVacuum.Result r = ContainerVacuum.run(p, radius, filter);
         if (r.stacks() == 0) {
@@ -157,8 +158,8 @@ public final class PsCommands {
 
     // ===== 便捷 =====
 
-    private static int fly(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int fly(CommandContext<CommandSourceStack> ctx)
+        throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         Abilities a = p.getAbilities();
         a.mayfly = !a.mayfly;
@@ -169,7 +170,7 @@ public final class PsCommands {
     }
 
     private static int flySpeed(CommandSourceStack src, float mult)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         p.getAbilities().setFlyingSpeed(0.05F * mult); // 0.05 是原版默认飞行速度
         p.onUpdateAbilities();
@@ -177,8 +178,8 @@ public final class PsCommands {
         return 1;
     }
 
-    private static int god(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int god(CommandContext<CommandSourceStack> ctx)
+        throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         boolean on = !GodHandler.isGod(p);
         GodHandler.setGod(p, on);
@@ -188,20 +189,20 @@ public final class PsCommands {
 
     /** multiplier 传 -1 表示"沿用上次设的倍数"。 */
     private static int setMineSpeed(CommandSourceStack src, boolean on, int multiplier)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         if (multiplier > 0) StorageService.storage(p).setMineSpeed(multiplier);
         StorageService.storage(p).setMineSpeedOn(on);
         StorageService.data(p).setDirty();
-        InstaBreakHandler.sync(p); // 客户端也得知道, 否则两端算的破坏进度对不上
-        msg(src, "挖掘: " + InstaBreakHandler.label(on, StorageService.storage(p).mineSpeed()),
+        MineSpeedHandler.sync(p); // 客户端也得知道, 否则两端算的破坏进度对不上
+        msg(src, "挖掘: " + MineSpeedHandler.label(on, StorageService.storage(p).mineSpeed()),
             on ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
 
     /** radius 传 -1 表示"沿用上次设的半径"。 */
     private static int setAura(CommandSourceStack src, boolean on, int radius)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         if (radius > 0) StorageService.storage(p).setAuraRadius(radius);
         StorageService.storage(p).setAuraOn(on);
@@ -211,7 +212,7 @@ public final class PsCommands {
         return 1;
     }
 
-    private static int repairHeld(CommandSourceStack src) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int repairHeld(CommandSourceStack src) throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         ItemStack held = p.getMainHandItem();
         if (held.isEmpty()) {
@@ -232,7 +233,7 @@ public final class PsCommands {
         return 1;
     }
 
-    private static int repairAll(CommandSourceStack src) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int repairAll(CommandSourceStack src) throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         int count = 0;
         for (ItemStack st : p.getInventory().items) count += repairOne(st);
@@ -251,7 +252,7 @@ public final class PsCommands {
     }
 
     private static int toggleUnbreakable(CommandSourceStack src)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         ItemStack held = p.getMainHandItem();
         if (held.isEmpty()) {
@@ -272,7 +273,7 @@ public final class PsCommands {
     }
 
     private static int setCount(CommandSourceStack src, int n)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         ItemStack held = p.getMainHandItem();
         if (held.isEmpty()) {
