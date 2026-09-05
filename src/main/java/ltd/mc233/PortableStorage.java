@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import ltd.mc233.core.StorageService;
 import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.PsNetwork;
+import ltd.mc233.server.GodHandler;
 import ltd.mc233.server.MagnetHandler;
 import ltd.mc233.server.PsCommands;
 import ltd.mc233.server.RestockHandler;
@@ -47,12 +48,14 @@ public final class PortableStorage implements ModInitializer {
         PsConfig.load();
         PsNetwork.registerServer();
         PsCommands.register();
+        GodHandler.register();
 
-        // Fabric 没有"每玩家 tick"事件, 只有整个服务端的。自己遍历在线玩家 ——
-        // 反正原来那两个处理器也是每 3 tick 才真干活, 遍历一遍在线玩家的开销可以忽略。
+        // Fabric 没有"每玩家 tick"事件, 只有整个服务端的, 所以这三个处理器各自遍历在线玩家。
+        // 磁铁和补货还各自降频到每 3 tick 才真干活; 遍历一遍在线玩家的开销可以忽略。
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             MagnetHandler.tick(server);
             RestockHandler.tick(server);
+            GodHandler.tick(server);
         });
         // 这两处都按 UUID 记着每个玩家的运行时状态(补货的背包快照、界面的搜索词/翻页位置),
         // 不随存档走。公服上人来人往, 下线不清就是纯增长, 所以在这里一并丢掉。
@@ -78,7 +81,7 @@ public final class PortableStorage implements ModInitializer {
             "ltd.mc233.core.ItemIndexer", "ltd.mc233.core.ItemIndexer$Index", "ltd.mc233.core.StorageService",
             "ltd.mc233.core.PinInUtil", "ltd.mc233.data.StackKey", "ltd.mc233.data.StorageEntry",
             "ltd.mc233.data.PlayerStorage", "ltd.mc233.data.StorageSavedData", "ltd.mc233.server.MagnetHandler",
-            "ltd.mc233.server.RestockHandler",
+            "ltd.mc233.server.RestockHandler", "ltd.mc233.server.GodHandler",
             // 拼音引擎: 它在网络线程里首次加载, 是最容易踩到上述问题的地方
             "me.towdium.pinin.PinIn" };
         for (String name : classes) {

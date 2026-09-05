@@ -13,9 +13,10 @@
    全 mod 唯一的注册项是一个 `MenuType`(见 `PortableStorage.STORAGE_MENU`)。
 2. **容量没有上限。** 能存多少种物品完全不受限制。代码里不应该出现任何"放不下 / 仓库满了"的分支 ——
    如果你在写这种判断, 说明理解错了。
-3. **这一支只做仓库本体。** 便捷指令(`/fly` `/god` `/aura` `/minespeed` `/repair` `/setcount`)、
-   `/vacuum`、合成终端、掉落物浮空名牌、CustomNPCs / Lootr / JEI 集成 —— 这些都在 `1.20.1-forge`
-   分支上, **刻意没有移植过来**。要加之前先问, 别顺手补上。
+3. **这一支只做仓库本体 + 三条服主后门。** `/fly` `/flyspeed` `/aura` `/minespeed`、`/vacuum`、
+   合成终端、掉落物浮空名牌、CustomNPCs / Lootr / JEI 集成 —— 这些都在 `1.20.1-forge` 分支上,
+   **刻意没有移植过来**。要加之前先问, 别顺手补上。
+   例外是后来按要求加回的 `/god` `/repair` `/setcount`, 见下面"作弊指令"一节。
 
 ## 分支
 
@@ -50,7 +51,7 @@ $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 ltd/mc233/
   PortableStorage         ModInitializer —— MenuType 注册, 网络/指令/tick 接线
   PortableStorageClient   ClientModInitializer —— 快捷键, 界面注册, 每 tick 的按键检测
-  PsConfig                config/portablestorage.json(磁铁半径 / 自动补货 / 搜索聚焦)
+  PsConfig                config/portablestorage.json(磁铁半径 / 自动补货 / 搜索聚焦 / 服主名)
   data/                   ★ 数据层
     StackKey              物品种类的身份 = (Item, NBT)。HashMap 的键
     StorageEntry          一行 = 样板栈(数量恒 1) + long 总数 + 标签 + 搜索索引
@@ -64,9 +65,10 @@ ltd/mc233/
   menu/                   PortableStorageMenu —— 只管界面里那 36 格玩家背包
   net/                    频道 id + 消息 record + 服务端收包(PsNetwork)
   server/
-    PsCommands            全 mod 唯一的指令 /psreload
+    PsCommands            /psreload(所有人) + /god /repair /setcount(仅 ownerName)
     MagnetHandler         磁铁
     RestockHandler        锁定格自动补货
+    GodHandler            /god 那四项的实现(免伤/必杀走伤害事件, 饱食/清负面走 tick)
   client/                 界面、按钮、客户端收发包
 ```
 
@@ -95,6 +97,22 @@ NBT 里是一个字节, 存不下大数。任何时候都别把总数塞回 Item
 **不要用** `FriendlyByteBuf#writeItem`: 它只对可损耗 / 主动覆盖 NBT 的物品发送 NBT, 于是"被改过名的石头"
 到客户端就丢了自定义名, 界面显示会和仓库里实际存的对不上。`Bufs` 把 NBT 原样发过去。
 
+### 作弊指令按玩家名放行, 不看权限等级
+`/god` `/repair` `/setcount` 三条的 `requires` 是 `PsCommands.isOwner` —— 比对
+`config/portablestorage.json` 里的 `ownerName`(默认 `Unique_Bitter`, 大小写不敏感)。
+**别改成 `hasPermission(N)`**: 那样全服的 op 都能用, 而这几条是给服主一个人留的。
+
+Brigadier 拿这个谓词生成发给每个客户端的指令树, 所以对别人来说这三条连补全都不出现。
+控制台也用不了 —— 它没有玩家实体, 而这三条全作用在自己身上。
+
+### /god 的"攻击必杀"是压血, 不是改伤害
+Fabric 的 `ServerLivingEntityEvents.ALLOW_DAMAGE` 只能允许/取消, **改不了伤害数值**
+(Forge 那边是钩 `LivingDamageEvent` 直接设 amount)。所以这里改成: 在放行这一下之前
+把目标的血压到 0.001、护盾清零, 让原版的伤害与死亡流程原样跑完 ——
+击杀归属、掉落、经验、抢夺附魔、任务统计因此全都正常。
+
+不在事件里"取消 + 另补一记致命伤"是因为那会在 `hurt()` 的调用栈里重入 `hurt()`, 还得自己防递归。
+
 ## Fabric 特有的几处
 
 ### 网络层按"一消息一频道"组织, 且两端分家
@@ -110,8 +128,8 @@ Fabric 没有 Forge 那种"一条通道 + 消息 id"的设施, 所以每种消�
 `server.execute` / `client.execute` 回主线程。顺序反了就是随机崩。
 
 ### 没有"每玩家 tick"事件
-Fabric 只有 `ServerTickEvents.END_SERVER_TICK`。磁铁和自动补货因此改成自己遍历
-`server.getPlayerList().getPlayers()`。反正它们都是每 3 tick 才真干活, 遍历的开销可忽略。
+Fabric 只有 `ServerTickEvents.END_SERVER_TICK`。磁铁、自动补货、`/god` 因此各自遍历
+`server.getPlayerList().getPlayers()`。前两个还降频到每 3 tick 才真干活, 遍历的开销可忽略。
 
 ### 玩家下线要清运行时状态
 `RestockHandler.LAST`(背包快照)和 `StorageService.LAST_KEYWORD/LAST_OFFSET`(搜索词/翻页位置)

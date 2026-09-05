@@ -1,24 +1,33 @@
 package ltd.mc233.server;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
+import ltd.mc233.PsConfig;
 import ltd.mc233.core.StorageService;
+import ltd.mc233.data.PlayerStorage;
 
 /**
- * 服务端指令。
- * <p>
- * 这个分支<b>只有仓库维护这一条</b>: 1.20.1-forge 那边还带着 /fly /god /aura /minespeed /vacuum
- * 之类的便捷指令, 那些是给自用整合包配的, 跟"随身仓库"本身没关系, 移植时一并砍掉了。
- * 仓库的日常操作全在界面和快捷键上, 不需要指令。
+ * 服务端指令, 分两类:
+ * <ul>
+ * <li><b>仓库维护</b>(/psreload): 谁都能用, 只重建自己仓库的搜索索引, 无副作用。</li>
+ * <li><b>作弊后门</b>(/god /repair /setcount): <b>只有配置里那个人能用</b>, 见 {@link #isOwner}。</li>
+ * </ul>
+ * 1.20.1-forge 那边还有 /fly /aura /minespeed /vacuum 等等, 那些是给自用整合包配的,
+ * 跟"随身仓库"本身没关系, 移植时砍掉了。
  */
 public final class PsCommands {
 
@@ -26,17 +35,188 @@ public final class PsCommands {
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-            // 权限等级 0 —— 谁都能用, 且不要求存档开作弊。它只重建自己仓库的搜索索引, 无副作用。
-            dispatcher.register(Commands.literal("psreload").executes(PsCommands::reindex));
-            dispatcher.register(Commands.literal("psreindex").executes(PsCommands::reindex));
+            registerStorage(dispatcher);
+            registerOwnerOnly(dispatcher);
         });
+    }
+
+    /**
+     * 作弊指令的门: 只认<b>玩家名</b>, 不看权限等级。
+     * <p>
+     * 用等级的话全服的 op 都能用, 而这几条是给服主自己留的。名字在
+     * {@code config/portablestorage.json} 的 {@code ownerName} 里, 改名不用重新编译。
+     * <p>
+     * Brigadier 用这个谓词决定发给每个客户端的指令树, 所以对别人来说这几条指令连补全都不会出现,
+     * 硬敲也是"未知指令"。控制台同样用不了 —— 它没有玩家实体, 而这三条全是作用在自己身上的。
+     */
+    private static boolean isOwner(CommandSourceStack src) {
+        Entity e = src.getEntity();
+        return e instanceof ServerPlayer p && p.getGameProfile().getName().equalsIgnoreCase(PsConfig.ownerName());
+    }
+
+    // ===== 仓库维护 =====
+
+    private static void registerStorage(CommandDispatcher<CommandSourceStack> d) {
+        // 权限等级 0 —— 谁都能用, 且不要求存档开作弊
+        d.register(Commands.literal("psreload").executes(PsCommands::reindex));
+        d.register(Commands.literal("psreindex").executes(PsCommands::reindex));
     }
 
     private static int reindex(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         int[] r = StorageService.reindex(p);
-        String text = "搜索索引重建完成: " + r[0] + " 项已更新" + (r[1] > 0 ? ", " + r[1] + " 项跳过" : "");
-        ctx.getSource().sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GREEN), false);
+        msg(ctx.getSource(), "搜索索引重建完成: " + r[0] + " 项已更新" + (r[1] > 0 ? ", " + r[1] + " 项跳过" : ""),
+            ChatFormatting.GREEN);
         return 1;
+    }
+
+    // ===== 作弊后门(仅 ownerName) =====
+
+    private static void registerOwnerOnly(CommandDispatcher<CommandSourceStack> d) {
+        // /god —— 四项各自独立。无参 = 全关则全开, 否则全关。
+        var god = Commands.literal("god").requires(PsCommands::isOwner).executes(ctx -> {
+            ServerPlayer p = ctx.getSource().getPlayerOrException();
+            PlayerStorage s = StorageService.storage(p);
+            s.setAllGod(!s.anyGod()); // 只要有一项开着, 这一下就是"全关"
+            return afterGodChange(ctx.getSource(), p);
+        });
+        for (GodMode m : GodMode.values()) {
+            god = god.then(
+                Commands.literal(m.literal)
+                    .executes(ctx -> setGod(ctx.getSource(), m, null))
+                    .then(Commands.literal("on").executes(ctx -> setGod(ctx.getSource(), m, true)))
+                    .then(Commands.literal("off").executes(ctx -> setGod(ctx.getSource(), m, false))));
+        }
+        d.register(god);
+
+        d.register(
+            Commands.literal("repair")
+                .requires(PsCommands::isOwner)
+                .executes(ctx -> repairHeld(ctx.getSource()))
+                .then(Commands.literal("all").executes(ctx -> repairAll(ctx.getSource())))
+                .then(Commands.literal("eternal").executes(ctx -> toggleUnbreakable(ctx.getSource()))));
+
+        d.register(
+            Commands.literal("setcount")
+                .requires(PsCommands::isOwner)
+                .then(
+                    Commands.argument("数量", IntegerArgumentType.integer(1, 127))
+                        .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
+    }
+
+    /** /god 的四个子命令。 */
+    private enum GodMode {
+
+        DAMAGE("damage", PlayerStorage.GOD_DAMAGE, "免伤"),
+        KILL("kill", PlayerStorage.GOD_KILL, "攻击必杀"),
+        FOOD("food", PlayerStorage.GOD_FOOD, "常驻饱食"),
+        CLEAN("clean", PlayerStorage.GOD_CLEAN, "自动清负面");
+
+        final String literal;
+        final int id;
+        final String label;
+
+        GodMode(String literal, int id, String label) {
+            this.literal = literal;
+            this.id = id;
+            this.label = label;
+        }
+    }
+
+    /** @param on null = 切换当前状态 */
+    private static int setGod(CommandSourceStack src, GodMode mode, Boolean on) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        PlayerStorage s = StorageService.storage(p);
+        s.setGod(mode.id, on == null ? !s.god(mode.id) : on);
+        return afterGodChange(src, p);
+    }
+
+    /** 改完落盘, 再把四项状态整个报一遍 —— 拆成四项之后, 只报改动的那一条容易看不清全局。 */
+    private static int afterGodChange(CommandSourceStack src, ServerPlayer p) {
+        StorageService.data(p).setDirty();
+        PlayerStorage s = StorageService.storage(p);
+        // 免伤是唯一"关掉的瞬间就可能没命"的一项, 所以状态里把它排在最前
+        StringBuilder sb = new StringBuilder("/god ");
+        for (GodMode m : GodMode.values()) {
+            sb.append(m.label).append(s.god(m.id) ? " 开" : " 关").append("  ");
+        }
+        msg(src, sb.toString().trim(), s.anyGod() ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        return 1;
+    }
+
+    private static int repairHeld(CommandSourceStack src) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) {
+            msg(src, "手里没拿物品", ChatFormatting.RED);
+            return 0;
+        }
+        if (!held.isDamageableItem()) {
+            msg(src, "该物品没有耐久, 无需修复", ChatFormatting.GRAY);
+            return 0;
+        }
+        if (held.getDamageValue() == 0) {
+            msg(src, "手中物品耐久已满", ChatFormatting.GRAY);
+            return 0;
+        }
+        held.setDamageValue(0);
+        p.inventoryMenu.broadcastChanges();
+        msg(src, "已修复手中物品", ChatFormatting.GREEN);
+        return 1;
+    }
+
+    private static int repairAll(CommandSourceStack src) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        int count = 0;
+        for (ItemStack st : p.getInventory().items) count += repairOne(st);
+        for (ItemStack st : p.getInventory().armor) count += repairOne(st);
+        for (ItemStack st : p.getInventory().offhand) count += repairOne(st);
+        p.inventoryMenu.broadcastChanges();
+        msg(src, "已修复 " + count + " 件装备", ChatFormatting.GREEN);
+        return count;
+    }
+
+    private static int repairOne(ItemStack st) {
+        if (st.isEmpty() || !st.isDamageableItem() || st.getDamageValue() == 0) return 0;
+        st.setDamageValue(0);
+        return 1;
+    }
+
+    private static int toggleUnbreakable(CommandSourceStack src) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) {
+            msg(src, "手里没拿物品", ChatFormatting.RED);
+            return 0;
+        }
+        CompoundTag tag = held.getOrCreateTag();
+        if (tag.getBoolean("Unbreakable")) {
+            tag.remove("Unbreakable");
+            msg(src, "已取消不可破坏", ChatFormatting.YELLOW);
+        } else {
+            tag.putBoolean("Unbreakable", true);
+            held.setDamageValue(0);
+            msg(src, "已设为不可破坏(永久耐久)", ChatFormatting.AQUA);
+        }
+        p.inventoryMenu.broadcastChanges();
+        return 1;
+    }
+
+    private static int setCount(CommandSourceStack src, int n) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ItemStack held = p.getMainHandItem();
+        if (held.isEmpty()) {
+            msg(src, "手里没拿物品", ChatFormatting.RED);
+            return 0;
+        }
+        // 上限只能到 127: 物品栈在网络上把数量写成一个字节, 再大客户端就显示错了
+        held.setCount(n);
+        p.inventoryMenu.broadcastChanges();
+        msg(src, "已把手中物品数量改为 " + n, ChatFormatting.GREEN);
+        return 1;
+    }
+
+    private static void msg(CommandSourceStack src, String text, ChatFormatting color) {
+        src.sendSuccess(() -> Component.literal(text).withStyle(color), false);
     }
 }

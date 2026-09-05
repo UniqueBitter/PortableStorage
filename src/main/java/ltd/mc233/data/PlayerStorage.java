@@ -30,6 +30,12 @@ public final class PlayerStorage {
 
     public record Tab(int id, String name) {}
 
+    /** /god 的四项模式编号, 指令与存档共用。 */
+    public static final int GOD_DAMAGE = 0;
+    public static final int GOD_KILL = 1;
+    public static final int GOD_FOOD = 2;
+    public static final int GOD_CLEAN = 3;
+
     // 按"物品种类"索引, 存入时靠它 O(1) 找到已有行合并
     private final Map<StackKey, StorageEntry> byKey = new LinkedHashMap<>();
     // 按稳定 id 索引, 界面点某一行取出时靠它定位
@@ -54,6 +60,17 @@ public final class PlayerStorage {
     private int sortMode;
     /** 磁铁档位: 0=关 1=优先进背包 2=直接进仓库。 */
     private int magnetMode;
+
+    /**
+     * /god 的四项, 各自独立开关。
+     * <p>
+     * 1.20.1-forge 那边是一个 boolean 管四件事, 这里拆开 —— 常见的用法是"只想免伤, 不想一拳一个",
+     * 合成一个开关就只能全要或全不要。
+     */
+    private boolean godDamage; // 免伤
+    private boolean godKill; // 攻击必杀
+    private boolean godFood; // 常驻饱食
+    private boolean godClean; // 自动清负面效果
 
     // ===== 物品 =====
 
@@ -235,6 +252,55 @@ public final class PlayerStorage {
         magnetMode = (magnetMode + 1) % 3;
     }
 
+    // ===== /god 四项 =====
+
+    public boolean godDamage() {
+        return godDamage;
+    }
+
+    public boolean godKill() {
+        return godKill;
+    }
+
+    public boolean godFood() {
+        return godFood;
+    }
+
+    public boolean godClean() {
+        return godClean;
+    }
+
+    /** @param mode 见 {@link #GOD_DAMAGE} 那四个常量 */
+    public boolean god(int mode) {
+        return switch (mode) {
+            case GOD_KILL -> godKill;
+            case GOD_FOOD -> godFood;
+            case GOD_CLEAN -> godClean;
+            default -> godDamage;
+        };
+    }
+
+    public void setGod(int mode, boolean on) {
+        switch (mode) {
+            case GOD_KILL -> godKill = on;
+            case GOD_FOOD -> godFood = on;
+            case GOD_CLEAN -> godClean = on;
+            default -> godDamage = on;
+        }
+    }
+
+    public boolean anyGod() {
+        return godDamage || godKill || godFood || godClean;
+    }
+
+    /** 四项一起设。用于 /god 无参那一下: 全关则全开, 否则全关。 */
+    public void setAllGod(boolean on) {
+        godDamage = on;
+        godKill = on;
+        godFood = on;
+        godClean = on;
+    }
+
     // ===== 存档 =====
 
     public CompoundTag save() {
@@ -248,6 +314,10 @@ public final class PlayerStorage {
         tag.putInt("LastTab", lastTab);
         tag.putInt("SortMode", sortMode);
         tag.putInt("MagnetMode", magnetMode);
+        tag.putBoolean("GodDamage", godDamage);
+        tag.putBoolean("GodKill", godKill);
+        tag.putBoolean("GodFood", godFood);
+        tag.putBoolean("GodClean", godClean);
 
         ListTag tabList = new ListTag();
         for (Tab t : tabs) {
@@ -275,6 +345,12 @@ public final class PlayerStorage {
         s.lastTab = tag.contains("LastTab") ? tag.getInt("LastTab") : TAB_ALL;
         s.sortMode = tag.getInt("SortMode");
         s.magnetMode = tag.getInt("MagnetMode");
+        // 1.20.1-forge 存的是一个 God 布尔管四件事; 那种老存档一律读成"四项全开"
+        boolean legacyGod = tag.getBoolean("God");
+        s.godDamage = tag.contains("GodDamage") ? tag.getBoolean("GodDamage") : legacyGod;
+        s.godKill = tag.contains("GodKill") ? tag.getBoolean("GodKill") : legacyGod;
+        s.godFood = tag.contains("GodFood") ? tag.getBoolean("GodFood") : legacyGod;
+        s.godClean = tag.contains("GodClean") ? tag.getBoolean("GodClean") : legacyGod;
 
         ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);
         for (int i = 0; i < tabList.size(); i++) {

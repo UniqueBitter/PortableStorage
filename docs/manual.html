@@ -623,6 +623,7 @@ footer {
       <li><a href="#pick">中键取方块</a></li>
       <li class="group">指令</li>
       <li><a href="#cmd-storage">仓库维护</a></li>
+      <li><a href="#cmd-owner">服主专用</a></li>
       <li class="group">设置与边界</li>
       <li><a href="#config">配置文件</a></li>
       <li><a href="#limits">已知上限</a></li>
@@ -1023,7 +1024,7 @@ footer {
     <!-- ===================== 指令: 仓库 ===================== -->
     <section id="cmd-storage">
       <h2>仓库维护指令</h2>
-      <p class="sub">全 mod 就这一条指令，<strong>权限等级 0</strong> —— 谁都能用，单人存档也不需要开作弊。仓库的日常操作全在界面和快捷键上。</p>
+      <p class="sub"><strong>权限等级 0</strong> —— 谁都能用，单人存档也不需要开作弊。仓库的日常操作全在界面和快捷键上，不需要指令。</p>
 
       <div class="tablewrap">
         <table>
@@ -1032,6 +1033,80 @@ footer {
             <tr>
               <td class="k"><code class="cmd">/psreload</code><br><code class="cmd">/psreindex</code></td>
               <td class="d">重建搜索索引。改了游戏语言、装了改物品名的模组之后跑一次。会报告更新了几项、跳过了几项。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== 指令: 服主专用 ===================== -->
+    <section id="cmd-owner">
+      <h2>服主专用指令</h2>
+      <p class="sub">
+        三条作弊后门。<strong>放行方式是玩家名，不是权限等级</strong> —— 其他 op 也用不了。
+        名字在 <code>config/portablestorage.json</code> 的 <code>ownerName</code> 里，默认
+        <code>Unique_Bitter</code>，大小写不敏感。
+      </p>
+
+      <div class="note">
+        <span class="lbl">对别人来说这三条不存在</span>
+        <p>
+          Brigadier 拿这个判定生成发给每个客户端的指令树，所以别人连补全都看不到，硬敲是「未知指令」。
+          控制台同样用不了 —— 它没有玩家实体，而这三条全是作用在自己身上的。
+        </p>
+      </div>
+
+      <h3><code class="cmd">/god</code> —— 四项各自独立</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>指令</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="k"><code class="cmd">/god damage</code></td>
+              <td class="d"><strong>免伤。</strong>在伤害流程的最开头整个取消 —— 坠落、火、饥饿、虚空都拦得住。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/god kill</code></td>
+              <td class="d"><strong>攻击必杀。</strong>你打到的任何生物必死。走的是原版死亡流程，所以掉落、经验、抢夺附魔、击杀统计全都正常。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/god food</code></td>
+              <td class="d"><strong>常驻饱食。</strong>饱食度和饱和度锁在满值。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/god clean</code></td>
+              <td class="d"><strong>自动清负面。</strong>每 tick 清掉身上所有减益效果。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>四个子命令都可以带 <code>on</code> / <code>off</code>；不带就是<strong>切换那一项</strong>。</li>
+        <li><code class="cmd">/god</code> 不带参数 = <strong>四项全关则全开，否则全关</strong>。</li>
+        <li>每次执行都把四项状态整个报一遍，不只报改动的那一条。</li>
+        <li>四项各自随存档记住，死亡、换维度、重连都不会丢。</li>
+      </ul>
+
+      <h3>另外两条</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>指令</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="k"><code class="cmd">/repair</code></td>
+              <td class="d">把手中物品的耐久修满。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/repair all</code></td>
+              <td class="d">修满背包 + 盔甲 + 副手里所有有耐久的东西，报告修了几件。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/repair eternal</code></td>
+              <td class="d">给手中物品切换「不可破坏」标记（永久耐久）。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/setcount</code> <span style="color:var(--faint)">&lt;数量&gt;</span></td>
+              <td class="d">把手中物品数量改成该值。<strong>上限 127</strong> —— 物品栈在网络上把数量写成一个字节，再大客户端就显示错了。</td>
             </tr>
           </tbody>
         </table>
@@ -1055,6 +1130,7 @@ footer {
             <tr><td class="k"><code>magnetRadius</code></td><td class="k">32</td><td class="k">1 – 128</td><td class="k">服务端</td><td class="d">磁铁吸取半径，单位格。联机时以服务端那份为准。</td></tr>
             <tr><td class="k"><code>autoRestock</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="k">服务端</td><td class="d">自动补货总开关。关掉之后每玩家的界面开关也失效。</td></tr>
             <tr><td class="k"><code>autoFocusSearch</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="k">客户端</td><td class="d">开界面时自动聚焦搜索框，可以立即打字。界面里点第 4 个按钮也能切，切完立刻写回文件。</td></tr>
+            <tr><td class="k"><code>ownerName</code></td><td class="k">Unique_Bitter</td><td class="k">玩家名</td><td class="k">服务端</td><td class="d">唯一能用<a href="#cmd-owner">服主专用指令</a>的人，大小写不敏感。</td></tr>
           </tbody>
         </table>
       </div>

@@ -33,6 +33,13 @@ public final class PsConfig {
     private static boolean autoRestock = true;
     /** 打开随身仓库界面时自动聚焦搜索框(界面里点放大镜按钮也能切换)。 */
     private static boolean autoFocusSearch = true;
+    /**
+     * 作弊指令(/god /repair /setcount)的唯一使用者, 按玩家名匹配, 大小写不敏感。
+     * <p>
+     * 刻意<b>不</b>用权限等级: 那样全服的 op 都能用, 而这几条是给服主自己留的后门。
+     * 写在配置里而不是钉死在代码里, 是因为改名字不该要重新编译一次 mod。
+     */
+    private static String ownerName = "Unique_Bitter";
 
     /**
      * 读配置。文件不存在就按默认值现写一份出来。
@@ -48,6 +55,7 @@ public final class PsConfig {
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
                     if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
+                    if (o.has("ownerName")) ownerName = o.get("ownerName").getAsString();
                 }
             }
         } catch (Exception e) {
@@ -62,6 +70,7 @@ public final class PsConfig {
             o.addProperty("magnetRadius", magnetRadius);
             o.addProperty("autoRestock", autoRestock);
             o.addProperty("autoFocusSearch", autoFocusSearch);
+            o.addProperty("ownerName", ownerName);
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, GSON.toJson(o), StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -85,6 +94,10 @@ public final class PsConfig {
 
     public static boolean autoFocusSearch() {
         return autoFocusSearch;
+    }
+
+    public static String ownerName() {
+        return ownerName;
     }
 
     /** 界面里切换后立刻写回文件, 重启仍记住。 */
