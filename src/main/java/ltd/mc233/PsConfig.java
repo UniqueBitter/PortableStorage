@@ -1,13 +1,22 @@
 package ltd.mc233;
 
-import org.apache.commons.lang3.tuple.Pair;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * 配置。分两份:
- * - COMMON(config/portablestorage-common.toml): 影响服务端行为的开关。
- * - CLIENT(config/portablestorage-client.toml): 纯客户端偏好, 界面里能即时切换并写回文件。
+ * 配置: config/portablestorage.json。
+ * <p>
+ * Forge 那边是 COMMON/CLIENT 两份 toml, Fabric 没有对应设施, 这里就一个 json 管到底 ——
+ * 项数少到不值得为分端再造一套。服务端不读 autoFocusSearch, 客户端不读磁铁半径(以服务端的为准),
+ * 各读各的那几项, 用不着的那项留在文件里也没有害处。
  * <p>
  * 这里没有"容量"相关项 —— 随身仓库是无限容量的, 能存多少种物品不设上限。
  */
@@ -15,87 +24,72 @@ public final class PsConfig {
 
     private PsConfig() {}
 
-    public static final Common COMMON;
-    public static final ForgeConfigSpec COMMON_SPEC;
-    public static final Client CLIENT;
-    public static final ForgeConfigSpec CLIENT_SPEC;
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("portablestorage.json");
 
-    static {
-        Pair<Common, ForgeConfigSpec> common = new ForgeConfigSpec.Builder().configure(Common::new);
-        COMMON = common.getLeft();
-        COMMON_SPEC = common.getRight();
-        Pair<Client, ForgeConfigSpec> client = new ForgeConfigSpec.Builder().configure(Client::new);
-        CLIENT = client.getLeft();
-        CLIENT_SPEC = client.getRight();
+    /** 磁铁吸取半径(格), 1-128。 */
+    private static int magnetRadius = 32;
+    /** 自动补货总开关: 锁定格里的物品被消耗时自动从随身仓库补满(每个玩家还能在界面里单独关)。 */
+    private static boolean autoRestock = true;
+    /** 打开随身仓库界面时自动聚焦搜索框(界面里点放大镜按钮也能切换)。 */
+    private static boolean autoFocusSearch = true;
+
+    /**
+     * 读配置。文件不存在就按默认值现写一份出来。
+     * <p>
+     * 读不出来一律吞掉用默认值 —— 一个手抖写坏的 json 不该让整个 mod 起不来。
+     */
+    public static void load() {
+        try {
+            if (Files.exists(FILE)) {
+                String json = Files.readString(FILE, StandardCharsets.UTF_8);
+                JsonObject o = GSON.fromJson(json, JsonObject.class);
+                if (o != null) {
+                    if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
+                    if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
+                    if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
+                }
+            }
+        } catch (Exception e) {
+            PortableStorage.LOG.warn("读取配置失败, 用默认值: {}", FILE, e);
+        }
+        save();
     }
 
-    public static final class Common {
-
-        public final ForgeConfigSpec.IntValue magnetRadius;
-        public final ForgeConfigSpec.BooleanValue autoRestock;
-
-        private Common(ForgeConfigSpec.Builder b) {
-            b.push("magnet");
-            magnetRadius = b.comment("磁铁吸取半径(格), 1-128").defineInRange("magnetRadius", 32, 1, 128);
-            b.pop();
-
-            b.push("general");
-            autoRestock = b.comment("自动补货总开关: 锁定格里的物品被消耗时自动从随身仓库补满(每个玩家还能在界面里单独关)")
-                .define("autoRestock", true);
-            b.pop();
+    public static void save() {
+        try {
+            JsonObject o = new JsonObject();
+            o.addProperty("magnetRadius", magnetRadius);
+            o.addProperty("autoRestock", autoRestock);
+            o.addProperty("autoFocusSearch", autoFocusSearch);
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(FILE, GSON.toJson(o), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            PortableStorage.LOG.warn("写入配置失败: {}", FILE, e);
         }
     }
 
-    public static final class Client {
-
-        public final ForgeConfigSpec.BooleanValue autoFocusSearch;
-        public final ForgeConfigSpec.BooleanValue glowEnabled;
-        public final ForgeConfigSpec.IntValue glowRadius;
-
-        private Client(ForgeConfigSpec.Builder b) {
-            b.push("client");
-            autoFocusSearch = b.comment("打开随身仓库界面时自动聚焦搜索框, 可立即打字(界面里点放大镜按钮也能切换)")
-                .define("autoFocusSearch", true);
-            b.pop();
-
-            b.push("glow");
-            glowEnabled = b.comment("附近掉落物上方显示浮空名牌(/glow 可切换)").define("enabled", true);
-            glowRadius = b.comment("浮空名牌生效半径(格), 4-128").defineInRange("radius", 32, 4, 128);
-            b.pop();
-        }
+    private static int clamp(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
     }
 
     // ===== 便捷读取 =====
 
     public static int magnetRadius() {
-        return COMMON.magnetRadius.get();
+        return magnetRadius;
     }
 
     public static boolean autoRestock() {
-        return COMMON.autoRestock.get();
+        return autoRestock;
     }
 
     public static boolean autoFocusSearch() {
-        return CLIENT.autoFocusSearch.get();
+        return autoFocusSearch;
     }
 
-    /** 界面里切换后立刻写回 toml, 重启仍记住。 */
+    /** 界面里切换后立刻写回文件, 重启仍记住。 */
     public static void setAutoFocusSearch(boolean v) {
-        CLIENT.autoFocusSearch.set(v);
-        CLIENT.autoFocusSearch.save();
-    }
-
-    public static boolean glowEnabled() {
-        return CLIENT.glowEnabled.get();
-    }
-
-    public static int glowRadius() {
-        return CLIENT.glowRadius.get();
-    }
-
-    public static void setGlow(boolean enabled, int radius) {
-        CLIENT.glowEnabled.set(enabled);
-        CLIENT.glowRadius.set(Math.max(4, Math.min(128, radius)));
-        CLIENT.glowEnabled.save();
+        autoFocusSearch = v;
+        save();
     }
 }

@@ -1,129 +1,104 @@
 package ltd.mc233.net;
 
-import java.util.Optional;
-
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.simple.SimpleChannel;
+
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import ltd.mc233.PortableStorage;
+import ltd.mc233.core.StorageService;
 
-/** 本 mod 的网络通道与全部消息的注册。 */
+/**
+ * 网络层的服务端一半: 频道 id、收包注册、发给某个玩家。
+ * <p>
+ * Fabric 没有 Forge 那种"一条通道 + 消息 id"的设施, 一个消息就是一个频道 id, 所以这里
+ * 每种消息各占一个 ResourceLocation。消息类自己只管 encode/decode(两端通用), 收到之后干什么
+ * 全写在这儿 —— 那部分是分端的。
+ * <p>
+ * 客户端那一半在 {@link ltd.mc233.client.PsClientNetwork}, <b>刻意不合并到这个类里</b>:
+ * 它要碰 {@code ClientPlayNetworking} 和 {@code Minecraft}, 专用服务端上那些类根本不存在。
+ */
 public final class PsNetwork {
 
     private PsNetwork() {}
 
-    private static final String PROTOCOL = "1";
+    // ===== 客户端 → 服务端 =====
+    public static final ResourceLocation PS_ACTION = id("ps_action");
+    public static final ResourceLocation QUERY_PAGE = id("query_page");
+    public static final ResourceLocation STORAGE_ACTION = id("storage_action");
+    public static final ResourceLocation TAB_ACTION = id("tab_action");
+    public static final ResourceLocation LOCK_SLOT = id("lock_slot");
+    public static final ResourceLocation PICK_FROM_STORAGE = id("pick_from_storage");
 
-    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(PortableStorage.MODID, "main"),
-        () -> PROTOCOL,
-        PROTOCOL::equals,
-        PROTOCOL::equals);
+    // ===== 服务端 → 客户端 =====
+    public static final ResourceLocation PAGE_RESULT = id("page_result");
+    public static final ResourceLocation MAGNET_MODE = id("magnet_mode");
 
-    public static void onCommonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(PsNetwork::register);
+    private static ResourceLocation id(String path) {
+        return new ResourceLocation(PortableStorage.MODID, path);
     }
 
-    private static void register() {
-        int id = 0;
-        CHANNEL.registerMessage(
-            id++,
-            PsActionMsg.class,
-            PsActionMsg::encode,
-            PsActionMsg::decode,
-            PsActionMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(
-            id++,
-            QueryPageMsg.class,
-            QueryPageMsg::encode,
-            QueryPageMsg::decode,
-            QueryPageMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(
-            id++,
-            StorageActionMsg.class,
-            StorageActionMsg::encode,
-            StorageActionMsg::decode,
-            StorageActionMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(
-            id++,
-            TabActionMsg.class,
-            TabActionMsg::encode,
-            TabActionMsg::decode,
-            TabActionMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(
-            id++,
-            LockSlotMsg.class,
-            LockSlotMsg::encode,
-            LockSlotMsg::decode,
-            LockSlotMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(
-            id++,
-            PickFromStorageMsg.class,
-            PickFromStorageMsg::encode,
-            PickFromStorageMsg::decode,
-            PickFromStorageMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        // JEI 的 "+" 一键填料(装了 JEI 才会发)
-        CHANNEL.registerMessage(
-            id++,
-            FillCraftMsg.class,
-            FillCraftMsg::encode,
-            FillCraftMsg::decode,
-            FillCraftMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(
-            id++,
-            PageResultMsg.class,
-            PageResultMsg::encode,
-            PageResultMsg::decode,
-            PageResultMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(
-            id++,
-            MagnetModeMsg.class,
-            MagnetModeMsg::encode,
-            MagnetModeMsg::decode,
-            MagnetModeMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        // CustomNPCs 交易界面的货币计数问答(装了 CNPC 才会用到, 没装也只是永远不发)
-        CHANNEL.registerMessage(
-            id++,
-            TradeCountsMsg.Request.class,
-            TradeCountsMsg.Request::encode,
-            TradeCountsMsg.Request::decode,
-            TradeCountsMsg.Request::handle,
-            Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(
-            id++,
-            PlayerFlagsMsg.class,
-            PlayerFlagsMsg::encode,
-            PlayerFlagsMsg::decode,
-            PlayerFlagsMsg::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(
-            id++,
-            TradeCountsMsg.Reply.class,
-            TradeCountsMsg.Reply::encode,
-            TradeCountsMsg.Reply::decode,
-            TradeCountsMsg.Reply::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    /**
+     * 注册所有 C2S 收包。
+     * <p>
+     * 处理器跑在 netty 线程上, 所以两件事必须分开: buf 只在这一刻有效, 得<b>当场</b>解完;
+     * 真正动游戏状态的部分丢进 {@code server.execute} 回主线程干。
+     */
+    public static void registerServer() {
+        ServerPlayNetworking.registerGlobalReceiver(PS_ACTION, (server, player, handler, buf, sender) -> {
+            PsActionMsg msg = PsActionMsg.decode(buf);
+            server.execute(() -> {
+                switch (msg.op()) {
+                    case PsActionMsg.OPEN -> StorageService.open(player);
+                    case PsActionMsg.DEPOSIT_ALL -> StorageService.quickDepositFromKey(player);
+                    case PsActionMsg.CYCLE_MAGNET -> StorageService.cycleMagnet(player);
+                    case PsActionMsg.TOGGLE_RESTOCK -> StorageService.toggleRestock(player);
+                    default -> {}
+                }
+            });
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(QUERY_PAGE, (server, player, handler, buf, sender) -> {
+            QueryPageMsg msg = QueryPageMsg.decode(buf);
+            server.execute(
+                () -> StorageService.sendPage(player, msg.keyword(), msg.offset(), msg.limit(), msg.sort(), msg.tab()));
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(STORAGE_ACTION, (server, player, handler, buf, sender) -> {
+            StorageActionMsg msg = StorageActionMsg.decode(buf);
+            server.execute(
+                () -> StorageService.handleAction(player, msg.action(), msg.id(), msg.keyword(), msg.offset()));
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(TAB_ACTION, (server, player, handler, buf, sender) -> {
+            TabActionMsg msg = TabActionMsg.decode(buf);
+            server.execute(() -> StorageService.handleTabAction(player, msg.op(), msg.tabId(), msg.name()));
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(LOCK_SLOT, (server, player, handler, buf, sender) -> {
+            LockSlotMsg msg = LockSlotMsg.decode(buf);
+            server.execute(() -> StorageService.toggleLock(player, msg.slot()));
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(PICK_FROM_STORAGE, (server, player, handler, buf, sender) -> {
+            PickFromStorageMsg msg = PickFromStorageMsg.decode(buf);
+            server.execute(() -> StorageService.pickFromStorage(player, msg.wanted()));
+        });
     }
 
-    public static void toPlayer(ServerPlayer player, Object msg) {
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), msg);
+    // ===== 发包 =====
+
+    public static void toPlayer(ServerPlayer player, PageResultMsg msg) {
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        PageResultMsg.encode(msg, buf);
+        ServerPlayNetworking.send(player, PAGE_RESULT, buf);
     }
 
-    public static void toServer(Object msg) {
-        CHANNEL.sendToServer(msg);
+    public static void toPlayer(ServerPlayer player, MagnetModeMsg msg) {
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        MagnetModeMsg.encode(msg, buf);
+        ServerPlayNetworking.send(player, MAGNET_MODE, buf);
     }
 }

@@ -3,6 +3,5 @@
   "key.categories.portablestorage": "随身仓库",
   "key.portablestorage.open": "打开随身仓库",
   "key.portablestorage.magnet": "切换磁铁档位",
-  "key.portablestorage.depositall": "一键收纳到仓库",
-  "key.portablestorage.vacuum": "收取附近容器(默认不绑定)"
+  "key.portablestorage.depositall": "一键收纳到仓库"
 }

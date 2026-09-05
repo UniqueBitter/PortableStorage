@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "${modId}",
+  "version": "${modVersion}",
+  "name": "${modName}",
+  "description": "随身大仓库: 无限容量、拼音搜索、标签分类、一键收纳。快捷键 B 打开, 不占任何物品栏。",
+  "authors": [
+    "${modAuthors}"
+  ],
+  "license": "${modLicense}",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "ltd.mc233.PortableStorage"
+    ],
+    "client": [
+      "ltd.mc233.PortableStorageClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "~${minecraftVersion}",
+    "java": ">=17"
+  }
+}

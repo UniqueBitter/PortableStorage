@@ -1,12 +1,7 @@
 package ltd.mc233.net;
 
-import java.util.function.Supplier;
-
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
 
 /**
  * 服务端 → 客户端: 一页仓库内容 + 界面需要知道的全部状态。
@@ -83,13 +78,5 @@ public record PageResultMsg(int total, int offset, int sort, long lockMask, bool
             ids,
             protos,
             counts);
-    }
-
-    public static void handle(PageResultMsg msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get()
-            .enqueueWork(
-                () -> DistExecutor
-                    .unsafeRunWhenOn(Dist.CLIENT, () -> () -> ltd.mc233.client.ClientPageState.accept(msg)));
-        ctx.get().setPacketHandled(true);
     }
 }

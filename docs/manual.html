@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="随身仓库 PortableStorage 2.0.0 操作手册 —— 快捷键、界面操作、指令、配置与已知上限。Minecraft 1.20.1 / MinecraftForge 47.4.0。">
+<meta name="description" content="随身仓库 PortableStorage 2.0.0 操作手册 —— 快捷键、界面操作、配置与已知上限。Minecraft 1.20.2 / Fabric。">
 <title>随身仓库 · 操作手册</title>
 <style>
 /* ============================================================
@@ -581,7 +581,7 @@ footer {
 <div class="wrap">
 
   <header class="masthead">
-    <p class="eyebrow">Minecraft 1.20.1 · MinecraftForge · 操作手册</p>
+    <p class="eyebrow">Minecraft 1.20.2 · Fabric · 操作手册</p>
     <h1>随身仓库<span class="en">PORTABLE STORAGE</span></h1>
     <p class="lede">
       按一个键，随时随地打开一个可搜索、可分类、<strong>容量无上限</strong>的仓库。
@@ -589,8 +589,8 @@ footer {
     </p>
     <div class="facts">
       <span class="tag">版本 <b>2.0.0</b></span>
-      <span class="tag">Minecraft <b>1.20.1</b></span>
-      <span class="tag">Forge <b>47.4.0+</b></span>
+      <span class="tag">Minecraft <b>1.20.2</b></span>
+      <span class="tag">Fabric <b>+ Fabric API</b></span>
       <span class="tag">存档位置 <b>data/portablestorage.dat</b></span>
       <span class="tag">指令权限 <b>等级 0</b></span>
     </div>
@@ -618,18 +618,13 @@ footer {
       <li><a href="#tabs">标签分类</a></li>
       <li><a href="#deposit">收纳模式</a></li>
       <li><a href="#lock">锁定格与自动补货</a></li>
-      <li><a href="#craft">合成终端</a></li>
       <li class="group">收集</li>
       <li><a href="#magnet">磁铁</a></li>
-      <li><a href="#vacuum">收取附近容器</a></li>
       <li><a href="#pick">中键取方块</a></li>
       <li class="group">指令</li>
       <li><a href="#cmd-storage">仓库维护</a></li>
-      <li><a href="#cmd-util">便捷指令</a></li>
-      <li><a href="#cmd-client">客户端指令</a></li>
       <li class="group">设置与边界</li>
       <li><a href="#config">配置文件</a></li>
-      <li><a href="#compat">模组兼容</a></li>
       <li><a href="#limits">已知上限</a></li>
     </ol>
   </nav>
@@ -661,11 +656,6 @@ footer {
               <td class="k"><kbd>F</kbd></td>
               <td class="k">一键收纳到仓库</td>
               <td class="d">按当前<a href="#deposit">收纳模式</a>执行。刻意不发聊天提示 —— 这个键会被连按。</td>
-            </tr>
-            <tr>
-              <td class="k"><kbd>未绑定</kbd></td>
-              <td class="k">收取附近容器</td>
-              <td class="d"><strong>默认不绑定。</strong>一下会掏空加载范围内所有容器，威力太大，不该让人误触。想用自己去挑个键。</td>
             </tr>
             <tr>
               <td class="k"><kbd>鼠标中键</kbd></td>
@@ -992,72 +982,6 @@ footer {
       <p>换成别的物品、或者数量变多了，都不算「被消耗」，不会触发补货。空着的锁定格也不动。</p>
     </section>
 
-    <!-- ===================== 磁铁 ===================== -->
-    <section id="craft">
-      <h2>合成终端</h2>
-      <p class="sub">
-        界面有两种形态：<strong>普通终端</strong>和<strong>合成终端</strong>。用
-        <code>/psgrid</code> 切换（别名 <code>/pscraft</code>，也可以带 <code>on</code> / <code>off</code>）。
-      </p>
-
-      <div class="note hard">
-        <span class="lbl">切换要等下次打开界面</span>
-        <p>
-          两种形态的槽位数不一样，而槽位数在客户端和服务端之间<strong>必须完全一致</strong>。
-          所以模式是在「打开界面」那一刻定下的，界面开着期间改不了。敲完
-          <code>/psgrid</code> 关掉再按 <kbd>B</kbd> 就是新形态了。
-        </p>
-        <p>模式随存档记住，换维度、重连、死亡都不会变回去。</p>
-      </div>
-
-      <p>
-        合成终端在面板<strong>右侧</strong>多出一个 3×3 加一个结果格 —— 面板加宽 59px，
-        <strong>高度不变</strong>，仓库那 6 行一行不少。
-        （之所以往右加而不是往下加：往下加要 282px 高，GUI 缩放开到 4 时 1080p 只有 270px 可用，界面会被截掉。）
-      </p>
-
-      <h3>三种摆料方式</h3>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>方式</th><th>说明</th></tr></thead>
-          <tbody>
-            <tr><td class="k">手动摆</td><td class="d">从仓库或背包把料拖进 3×3，和原版工作台一样。</td></tr>
-            <tr><td class="k">JEI 点 <kbd>+</kbd></td><td class="d">在 JEI 里翻到配方，点 <kbd>+</kbd>，料直接从<strong>随身仓库</strong>摆好。仓库没有的会从背包里抠。</td></tr>
-            <tr><td class="k"><kbd>Shift</kbd> + 点 <kbd>+</kbd></td><td class="d">尽量多填几份，最多 64 份。填的是「整数份」—— 凑不满一整份就停在上一份，不会出现八个格有料、第九个空着。</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>做完自动补料</h3>
-      <p>
-        每做一次，被扣空的格子会<strong>自动从仓库再抓一份</strong>回来。所以按住
-        <kbd>Shift</kbd> 点结果格可以一直做下去，不用管料 —— 这是合成终端和「开在仓库里的工作台」的
-        全部区别。仓库里那种料没了，格子就空着，配方自然算不出结果，连做到此为止。
-      </p>
-
-      <div class="note">
-        <span class="lbl">连做一次最多做满 36 格</span>
-        <p>
-          <kbd>Shift</kbd> 连做<strong>只往背包里塞，塞不下就停</strong>，不会溢出回仓库。
-          因为补料来自无上限的仓库，一旦允许溢出，这个循环就只剩「料耗尽」一个出口 ——
-          几万次合成会把服务端卡死。想接着做，再点一下。
-        </p>
-      </div>
-
-      <h3>关界面时料不会掉一地</h3>
-      <p>
-        3×3 里剩的料会<strong>收回仓库</strong>，不像原版工作台那样撒在脚下。仓库无上限，一定收得下。
-      </p>
-
-      <div class="note">
-        <span class="lbl">JEI 那个 <kbd>+</kbd> 永远是可点的</span>
-        <p>
-          客户端手里没有仓库数据（它只拿到当前显示的那一页），判断不了料够不够，所以 JEI
-          不会把凑不齐的配方置灰。真凑不齐时服务端会在聊天栏回一句
-          <em>「仓库和背包里凑不齐这个配方」</em> —— 不是点了没反应。
-        </p>
-      </div>
-    </section>
 
     <section id="magnet">
       <h2>磁铁</h2>
@@ -1082,43 +1006,6 @@ footer {
       </ul>
     </section>
 
-    <!-- ===================== vacuum ===================== -->
-    <section id="vacuum">
-      <h2>收取附近容器</h2>
-      <p class="sub"><code class="cmd">/vacuum</code>（别名 <code class="cmd">/sweep</code>）。也有一个默认不绑定的快捷键。</p>
-
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>写法</th><th>范围</th></tr></thead>
-          <tbody>
-            <tr><td class="k"><code class="cmd">/vacuum</code></td><td class="d">服务端<strong>模拟距离内的全部容器</strong>。</td></tr>
-            <tr><td class="k"><code class="cmd">/vacuum 32</code></td><td class="d">半径 32 格。可填 1–256。</td></tr>
-            <tr><td class="k"><code class="cmd">/vacuum 32 chest</code></td><td class="d">半径 32 格内，只收方块 id 里含 <code>chest</code> 的 —— 这一条会同时命中原版箱子、陷阱箱和各种模组箱子。</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p>关键字有补全：<code>chest</code>、<code>barrel</code>、<code>shulker</code>、<code>hopper</code>、<code>furnace</code>、<code>dispenser</code>、<code>dropper</code>、<code>crate</code>。</p>
-
-      <h3>会收</h3>
-      <ul>
-        <li>方块容器 —— 走 Forge 的物品处理能力，<strong>六个面都问一遍</strong>，因为很多模组机器只对特定面暴露接口。</li>
-        <li>实体容器 —— 箱子矿车、漏斗矿车、运输船。</li>
-        <li><strong>Lootr 的战利品箱</strong>，包括从来没人打开过的。见<a href="#compat">模组兼容</a>。</li>
-      </ul>
-
-      <h3>不会收</h3>
-      <ul>
-        <li>生物身上的装备 —— 刻意只认实现了容器接口的实体，否则会把僵尸的盔甲、甚至别的玩家的装备一并扒下来。</li>
-        <li>机器里「不允许取出」的格 —— 熔炉燃料格、机器输入格之类会拒绝，照它的规矩来，不会把正在跑的机器掏停。</li>
-        <li>没加载的区块 —— 不会为了这条指令去生成新区块。</li>
-      </ul>
-
-      <div class="note hard">
-        <span class="lbl">这条指令没有确认</span>
-        <p>无参形态一下就掏空视野内所有箱子，<strong>没有撤销</strong>。快捷键之所以默认不绑定就是这个原因。</p>
-      </div>
-    </section>
 
     <!-- ===================== 中键取方块 ===================== -->
     <section id="pick">
@@ -1136,7 +1023,7 @@ footer {
     <!-- ===================== 指令: 仓库 ===================== -->
     <section id="cmd-storage">
       <h2>仓库维护指令</h2>
-      <p class="sub">所有指令都是<strong>权限等级 0</strong> —— 谁都能用，单人存档也不需要开作弊。</p>
+      <p class="sub">全 mod 就这一条指令，<strong>权限等级 0</strong> —— 谁都能用，单人存档也不需要开作弊。仓库的日常操作全在界面和快捷键上。</p>
 
       <div class="tablewrap">
         <table>
@@ -1146,208 +1033,60 @@ footer {
               <td class="k"><code class="cmd">/psreload</code><br><code class="cmd">/psreindex</code></td>
               <td class="d">重建搜索索引。改了游戏语言、装了改物品名的模组之后跑一次。会报告更新了几项、跳过了几项。</td>
             </tr>
-            <tr>
-              <td class="k"><code class="cmd">/vacuum</code> <span style="color:var(--faint)">[范围] [容器类型]</span><br><code class="cmd">/sweep</code></td>
-              <td class="d">把附近容器里的东西收进仓库。详见<a href="#vacuum">上一节</a>。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/psgrid</code> <span style="color:var(--faint)">[on | off]</span><br><code class="cmd">/pscraft</code></td>
-              <td class="d">切换普通终端 / 合成终端。无参 = 来回切。<strong>下次打开界面生效</strong>，详见<a href="#craft">合成终端</a>一节。</td>
-            </tr>
           </tbody>
         </table>
       </div>
     </section>
 
-    <!-- ===================== 指令: 便捷 ===================== -->
-    <section id="cmd-util">
-      <h2>便捷指令</h2>
-      <p class="sub">全部只作用于使用者本人，效果随存档保存 —— 死亡、换维度、重连都不会丢。</p>
 
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>指令</th><th>参数</th><th>作用</th></tr></thead>
-          <tbody>
-            <tr>
-              <td class="k"><code class="cmd">/fly</code></td>
-              <td class="k">—</td>
-              <td class="d">飞行开关。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/flyspeed</code></td>
-              <td class="k">0.1 – 50</td>
-              <td class="d">飞行速度倍数。<code>1</code> 就是原版速度。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/god</code></td>
-              <td class="k">—</td>
-              <td class="d">无敌开关：免疫一切伤害（坠落、火、虚空都拦得住）、<strong>攻击必杀</strong>、常驻饱食、自动清掉负面效果。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/minespeed</code><br><code class="cmd">/instabreak</code><br><code class="cmd">/insta</code></td>
-              <td class="k">—<br><code>on</code> / <code>off</code><br>1 – 10000</td>
-              <td class="d">挖掘倍速，<strong>并且空手也能挖出掉落物</strong>。无参 = 开关切换（倍数沿用上次的）；带数字 = 设倍数并开启。默认 5 倍。<br><strong>实际有上限</strong>，见<a href="#limits">已知上限</a>。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/aura</code></td>
-              <td class="k">—<br><code>on</code> / <code>off</code><br>1 – 128</td>
-              <td class="d">杀怪光环：敌对生物一进半径就死。默认 10 格。击杀算在你头上，所以<strong>掉落、经验、抢夺附魔、任务统计都正常</strong>。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/repair</code></td>
-              <td class="k">—</td>
-              <td class="d">修复手中物品。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/repair all</code></td>
-              <td class="k">—</td>
-              <td class="d">修复背包 + 盔甲 + 副手里的全部装备。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/repair eternal</code></td>
-              <td class="k">—</td>
-              <td class="d">给手中物品切换「不可破坏」标记，永久耐久。再执行一次取消。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/setcount</code></td>
-              <td class="k">1 – 127</td>
-              <td class="d">改手中物品的数量。<strong>127 是协议上限</strong>，不是随便定的，见<a href="#limits">已知上限</a>。</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="note">
-        <span class="lbl">杀怪光环会杀谁</span>
-        <p>三条命中任意一条即可：原版认定的敌对生物；<strong>正在攻击你的生物</strong>（CustomNPCs 的敌对 NPC 走这条）；被你惹毛的中立生物。</p>
-        <p>村民、动物、驯服的宠物、铁傀儡、其他玩家三条都不沾 —— 天然安全。商人 NPC 不会把你设成攻击目标，所以也不会被误杀。</p>
-      </div>
-    </section>
-
-    <!-- ===================== 客户端指令 ===================== -->
-    <section id="cmd-client">
-      <h2>客户端指令</h2>
-      <p class="sub">纯客户端效果，联机也能用，<strong>不要求服务端装本 mod</strong>。</p>
-
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>指令</th><th>参数</th><th>作用</th></tr></thead>
-          <tbody>
-            <tr>
-              <td class="k"><code class="cmd">/glow</code></td>
-              <td class="k">—<br>4 – 128</td>
-              <td class="d">附近掉落物上方显示浮空名牌（名字 + 数量），<strong>穿墙可见</strong>、永远正对镜头。无参 = 开关切换；带数字 = 设半径并开启。默认开、半径 32 格。</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p>名牌底色的不透明度跟随原版的「文字背景」设置。</p>
-    </section>
 
     <!-- ===================== 配置 ===================== -->
     <section id="config">
       <h2>配置文件</h2>
-      <p class="sub">在存档或整合包的 <code>config/</code> 目录下。<strong>没有任何容量相关的项</strong> —— 仓库无上限，那不是一个可配置的东西。</p>
+      <p class="sub">
+        <code>config/portablestorage.json</code>，一个文件管到底。
+        <strong>没有任何容量相关的项</strong> —— 仓库无上限，那不是一个可配置的东西。
+      </p>
 
-      <h3>portablestorage-common.toml</h3>
-      <p class="sub" style="margin-bottom:1rem">影响服务端行为，联机时以服务端的为准。</p>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>项</th><th>默认</th><th>范围</th><th>说明</th></tr></thead>
+          <thead><tr><th>项</th><th>默认</th><th>范围</th><th>读它的是谁</th><th>说明</th></tr></thead>
           <tbody>
-            <tr><td class="k"><code>magnet.magnetRadius</code></td><td class="k">32</td><td class="k">1 – 128</td><td class="d">磁铁吸取半径，单位格。</td></tr>
-            <tr><td class="k"><code>general.autoRestock</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="d">自动补货总开关。关掉之后每玩家的界面开关也失效。</td></tr>
+            <tr><td class="k"><code>magnetRadius</code></td><td class="k">32</td><td class="k">1 – 128</td><td class="k">服务端</td><td class="d">磁铁吸取半径，单位格。联机时以服务端那份为准。</td></tr>
+            <tr><td class="k"><code>autoRestock</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="k">服务端</td><td class="d">自动补货总开关。关掉之后每玩家的界面开关也失效。</td></tr>
+            <tr><td class="k"><code>autoFocusSearch</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="k">客户端</td><td class="d">开界面时自动聚焦搜索框，可以立即打字。界面里点第 4 个按钮也能切，切完立刻写回文件。</td></tr>
           </tbody>
         </table>
       </div>
 
-      <h3>portablestorage-client.toml</h3>
-      <p class="sub" style="margin-bottom:1rem">纯客户端偏好，界面里能即时切换并写回文件。</p>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>项</th><th>默认</th><th>范围</th><th>说明</th></tr></thead>
-          <tbody>
-            <tr><td class="k"><code>client.autoFocusSearch</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="d">开界面时自动聚焦搜索框，可以立即打字。界面里点第 4 个按钮也能切。</td></tr>
-            <tr><td class="k"><code>glow.enabled</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="d">掉落物浮空名牌。<code class="cmd">/glow</code> 可切换。</td></tr>
-            <tr><td class="k"><code>glow.radius</code></td><td class="k">32</td><td class="k">4 – 128</td><td class="d">名牌生效半径，单位格。</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <h3>联机怎么装</h3>
+      <p>
+        <strong>服务端和每个客户端都要装</strong>，还要 Fabric API。界面是自定义的 Screen、操作走自定义网络包，
+        只在服务端装的话，没装的玩家按 <kbd>B</kbd> 不会有任何反应。
+      </p>
+      <p>
+        仓库数据按玩家 UUID 分开存，取存删改<strong>全在服务端算</strong>，客户端只拿到当前可见的那一页。
+        所以一个玩家看不到、也动不了别人的仓库。
+      </p>
 
       <h3>数据存在哪</h3>
       <p>
         全服一份，在 <code>&lt;存档&gt;/data/portablestorage.dat</code>，挂在主世界上。
-        每个玩家一座仓库。<strong>锁定格、收纳模式、当前标签、排序、磁铁档位、无敌 / 挖掘 / 光环状态</strong>
+        每个玩家一座仓库。<strong>锁定格、收纳模式、当前标签、排序、磁铁档位</strong>
         统统存在这里，不用玩家实体的 NBT —— 所以死亡、换维度、重连都不会丢。
       </p>
     </section>
 
-    <!-- ===================== 兼容 ===================== -->
-    <section id="compat">
-      <h2>模组兼容</h2>
-      <p class="sub">两个可选集成，都做成「拿不到就整套静默关闭」，绝不影响仓库本身。</p>
-
-      <h3>CustomNPCs —— 商人交易算上仓库</h3>
-      <ul>
-        <li>和商人交易时，<strong>货币可以从随身仓库出</strong>。背包优先扣，不够的从仓库补，绝不重复扣。</li>
-        <li>交易界面悬停某组交易时，所需货币那里显示「<strong>背包 + 随身仓库</strong>」的合计数，一眼知道够不够。</li>
-        <li>「算不算同一件东西」的规则一律借 CustomNPCs 自己的判定，忽略耐久 / 忽略 NBT 都听它的，保证零分歧。</li>
-        <li>编译期完全不依赖 CustomNPCs。没装就当没这回事。</li>
-      </ul>
-
-      <h3>Lootr —— <code class="cmd">/vacuum</code> 也能收战利品箱</h3>
-      <ul>
-        <li>Lootr 的箱子每个玩家一份、<strong>亲手打开那刻才生成</strong>，没开过的按普通容器读就是空的。<code class="cmd">/vacuum</code> 会现场生成属于你的那一份。</li>
-        <li>生成完会把你记为「已开启」 —— 所以事后再手动开一次<strong>不会再拿到第二份</strong>。</li>
-      </ul>
-    </section>
 
     <!-- ===================== 上限 ===================== -->
     <section id="limits">
       <h2>已知上限</h2>
       <p class="sub">这些数字都不是随便定的，各有各的理由。</p>
 
-      <h3>挖掘倍速最快约 2.5 块 / 秒</h3>
-      <p>
-        <code class="cmd">/minespeed</code> 参数收到 10000，但<strong>倍数很早就不再起作用</strong>。
-        代码把单 tick 的破坏进度封在 0.95 —— 必须小于 1，一旦到 1，原版就会走「当场拆掉」那条不设冷却的分支，
-        按住鼠标扫过去会一路连拆。
-      </p>
-
-      <div class="ledger">
-        <div><span>累积进度到 1（0.95 → 1.90）</span><span>2 tick</span></div>
-        <div><span>原版挖断后的强制冷却</span><span>5 tick</span></div>
-        <div><span>切到下一块时那一 tick 不累进度</span><span>1 tick</span></div>
-        <div class="sum"><span>每块合计</span><span>8 tick ≈ 0.4 秒</span></div>
-      </div>
-
-      <p>那 5 tick 的冷却是<strong>原版的</strong>，不是这个 mod 加的。封顶公式是「速度 ≤ 硬度 × 30 × 0.95」，反推出倍数从哪里开始失效：</p>
-
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>方块</th><th>硬度</th><th>工具</th><th>倍数超过这个数就完全无效</th></tr></thead>
-          <tbody>
-            <tr><td class="k">泥土</td><td class="k">0.5</td><td class="k">铁锹</td><td class="d"><strong>约 2.4 ×</strong></td></tr>
-            <tr><td class="k">石头</td><td class="k">1.5</td><td class="k">铁镐</td><td class="d"><strong>约 7.1 ×</strong></td></tr>
-            <tr><td class="k">深板岩</td><td class="k">3</td><td class="k">钻石镐</td><td class="d"><strong>约 10.7 ×</strong></td></tr>
-            <tr><td class="k">黑曜石</td><td class="k">50</td><td class="k">钻石镐</td><td class="d">约 178 ×</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p>默认就是 5 倍。也就是说对石头，<code>/minespeed 5</code> 和 <code>/minespeed 10000</code> 挖起来<strong>一模一样</strong>。要更快只能改代码，绕开原版那 5 tick 冷却。</p>
-
-      <h3>其他</h3>
       <div class="tablewrap">
         <table>
           <thead><tr><th>限制</th><th>数值</th><th>为什么</th></tr></thead>
           <tbody>
-            <tr>
-              <td class="k"><code class="cmd">/setcount</code></td>
-              <td class="k">127</td>
-              <td class="d">1.20.1 在网络上把物品栈数量写成<strong>一个字节</strong>，再大客户端就显示错了。</td>
-            </tr>
             <tr>
               <td class="k">自定义标签</td>
               <td class="k">15 个</td>
@@ -1359,19 +1098,14 @@ footer {
               <td class="d">超出模拟距离的实体压根没加载，查了也是空。</td>
             </tr>
             <tr>
-              <td class="k">杀怪光环半径</td>
-              <td class="k">128 格</td>
-              <td class="d">同上。</td>
-            </tr>
-            <tr>
-              <td class="k"><code class="cmd">/vacuum</code> 半径</td>
-              <td class="k">256 格</td>
-              <td class="d">按区块扫，再大也只是扫到一堆没加载的区块。</td>
-            </tr>
-            <tr>
               <td class="k">仓库物品种类</td>
               <td class="k">无上限</td>
               <td class="d">这是这个 mod 的立身之本。</td>
+            </tr>
+            <tr>
+              <td class="k">单种物品数量</td>
+              <td class="k">无上限</td>
+              <td class="d">仓库里的数量用 64 位整数记，不受原版堆叠上限约束。一次<strong>取出</strong>仍然只能取一组。</td>
             </tr>
           </tbody>
         </table>
@@ -1380,7 +1114,7 @@ footer {
       <div class="note hard">
         <span class="lbl">游戏跑着的时候别换 jar</span>
         <p>
-          Forge 是用到才加载类的。换掉 jar 之后，所有尚未加载过的类会永久报找不到，
+          类是用到才加载的。换掉 jar 之后，所有尚未加载过的类会永久报找不到，
           表现出来就是「某个功能突然失灵」。
         </p>
         <p><strong>遇到运行期的怪 bug，先比对 jar 的修改时间和游戏启动时间。</strong></p>
@@ -1391,7 +1125,7 @@ footer {
 
   <footer>
     <span>随身仓库 PortableStorage 2.0.0</span>
-    <span>Minecraft 1.20.1 · MinecraftForge 47.4.0</span>
+    <span>Minecraft 1.20.2 · Fabric</span>
     <span>作者 UniqueBitter</span>
   </footer>
 

@@ -1,12 +1,6 @@
 package ltd.mc233.net;
 
-import java.util.function.Supplier;
-
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-
-import ltd.mc233.core.StorageService;
 
 /**
  * 客户端 → 服务端: 要一页仓库内容。
@@ -31,14 +25,5 @@ public record QueryPageMsg(String keyword, int offset, int limit, int sort, int 
             buf.readVarInt(),
             buf.readVarInt() - 2,
             buf.readVarInt() - 2);
-    }
-
-    public static void handle(QueryPageMsg msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer player = ctx.get().getSender();
-            if (player == null) return;
-            StorageService.sendPage(player, msg.keyword, msg.offset, msg.limit, msg.sort, msg.tab);
-        });
-        ctx.get().setPacketHandled(true);
     }
 }

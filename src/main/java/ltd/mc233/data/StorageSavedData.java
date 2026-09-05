@@ -16,12 +16,18 @@ import net.minecraft.world.level.saveddata.SavedData;
  * 全服所有玩家的随身仓库, 随存档一起保存。
  * <p>
  * 落盘位置: &lt;存档&gt;/data/portablestorage.dat(主世界的 DimensionDataStorage)。
- * 玩家的个人偏好(锁定格/收纳模式/当前标签/排序/磁铁档位/无敌)也一并放这里 —— 好处是死亡、
+ * 玩家的个人偏好(锁定格/收纳模式/当前标签/排序/磁铁档位)也一并放这里 —— 好处是死亡、
  * 换维度、重连都不会丢, 不用去动玩家实体的 persistent NBT。
  */
 public final class StorageSavedData extends SavedData {
 
     private static final String FILE_ID = "portablestorage";
+
+    /** 1.20.2 起 computeIfAbsent 收的是这个 Factory, 不再是"读函数 + 构造函数"两个参数。 */
+    private static final SavedData.Factory<StorageSavedData> FACTORY = new SavedData.Factory<>(
+        StorageSavedData::new,
+        StorageSavedData::load,
+        null); // 没有 DataFixType —— 存的是本 mod 自己的结构, 原版数据修复器管不着
 
     private final Map<UUID, PlayerStorage> players = new HashMap<>();
 
@@ -29,9 +35,7 @@ public final class StorageSavedData extends SavedData {
 
     /** 统一挂在主世界上, 这样任何维度里拿到的都是同一份数据。 */
     public static StorageSavedData get(MinecraftServer server) {
-        return server.overworld()
-            .getDataStorage()
-            .computeIfAbsent(StorageSavedData::load, StorageSavedData::new, FILE_ID);
+        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE_ID);
     }
 
     public static StorageSavedData get(ServerPlayer player) {

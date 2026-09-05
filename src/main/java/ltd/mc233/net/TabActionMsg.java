@@ -1,12 +1,6 @@
 package ltd.mc233.net;
 
-import java.util.function.Supplier;
-
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-
-import ltd.mc233.core.StorageService;
 
 /** 客户端 → 服务端: 标签的增删改排 / 把光标上的物品归到某标签。 */
 public record TabActionMsg(int op, int tabId, String name) {
@@ -25,14 +19,5 @@ public record TabActionMsg(int op, int tabId, String name) {
 
     public static TabActionMsg decode(FriendlyByteBuf buf) {
         return new TabActionMsg(buf.readVarInt(), buf.readVarInt() - 2, buf.readUtf(64));
-    }
-
-    public static void handle(TabActionMsg msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer player = ctx.get().getSender();
-            if (player == null) return;
-            StorageService.handleTabAction(player, msg.op, msg.tabId, msg.name);
-        });
-        ctx.get().setPacketHandled(true);
     }
 }

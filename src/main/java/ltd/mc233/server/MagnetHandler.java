@@ -2,13 +2,12 @@ package ltd.mc233.server;
 
 import java.util.List;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import ltd.mc233.PortableStorage;
 import ltd.mc233.PsConfig;
@@ -23,10 +22,10 @@ public final class MagnetHandler {
 
     private static boolean loggedError = false;
 
-    @SubscribeEvent
-    public static void onTick(TickEvent.PlayerTickEvent event) {
+    /** 由服务端 tick 事件每 tick 调一次, 自己遍历在线玩家。 */
+    public static void tick(MinecraftServer server) {
         try {
-            doTick(event);
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) doTick(player);
         } catch (Throwable t) {
             if (!loggedError) {
                 loggedError = true;
@@ -35,10 +34,7 @@ public final class MagnetHandler {
         }
     }
 
-    private static void doTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        if (!(event.player instanceof ServerPlayer player)) return;
-
+    private static void doTick(ServerPlayer player) {
         PlayerStorage s = StorageService.storage(player);
         int mode = s.magnetMode();
         if (mode == 0) return;

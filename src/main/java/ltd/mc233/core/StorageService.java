@@ -13,7 +13,6 @@ import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
-import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
@@ -44,6 +43,12 @@ public final class StorageService {
     private static final Map<UUID, String> LAST_KEYWORD = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> LAST_OFFSET = new ConcurrentHashMap<>();
 
+    /** 玩家下线: 丢掉这两条运行时记录。长期开服的公服上人来人往, 不清就是纯增长。 */
+    public static void forget(UUID player) {
+        LAST_KEYWORD.remove(player);
+        LAST_OFFSET.remove(player);
+    }
+
     public static StorageSavedData data(ServerPlayer player) {
         return StorageSavedData.get(player);
     }
@@ -56,12 +61,8 @@ public final class StorageService {
 
     public static void open(ServerPlayer player) {
         syncLockedSlots(player); // 先补满锁定格, 再开界面, 免得玩家看到过期的背包
-        // 模式必须跟着开界面的包一起过去: 两端槽位数得一致, 客户端要照着建同样多的 Slot
-        boolean craft = storage(player).craftMode();
-        NetworkHooks.openScreen(
-            player,
-            new SimpleMenuProvider((id, inv, p) -> new PortableStorageMenu(id, inv, craft), PortableStorage.title()),
-            buf -> buf.writeBoolean(craft));
+        player.openMenu(
+            new SimpleMenuProvider((id, inv, p) -> new PortableStorageMenu(id, inv), PortableStorage.title()));
         // 具体哪一页由客户端界面初始化时来要(带上它自己的搜索词/滚动位置)
     }
 

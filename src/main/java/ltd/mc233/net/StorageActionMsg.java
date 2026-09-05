@@ -1,12 +1,6 @@
 package ltd.mc233.net;
 
-import java.util.function.Supplier;
-
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-
-import ltd.mc233.core.StorageService;
 
 /**
  * 客户端 → 服务端: 对仓库某一行(或整个背包)的操作。
@@ -31,14 +25,5 @@ public record StorageActionMsg(int action, long id, String keyword, int offset) 
 
     public static StorageActionMsg decode(FriendlyByteBuf buf) {
         return new StorageActionMsg(buf.readVarInt(), buf.readVarLong(), buf.readUtf(256), buf.readVarInt());
-    }
-
-    public static void handle(StorageActionMsg msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer player = ctx.get().getSender();
-            if (player == null) return;
-            StorageService.handleAction(player, msg.action, msg.id, msg.keyword, msg.offset);
-        });
-        ctx.get().setPacketHandled(true);
     }
 }

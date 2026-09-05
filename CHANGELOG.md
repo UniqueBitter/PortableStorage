@@ -6,6 +6,51 @@
 
 ---
 
+## 2026-09-05 — 2.0.0(移植到 1.20.2 Fabric)
+
+新开分支 `1.20.2-fabric`,把仓库本体移植到 **Minecraft 1.20.2 / Fabric**。
+起点是 `1.20.1-forge` 的 `df21ffc`。
+
+### 移除
+这一支**只做随身仓库本身**,下面这些一概不移植,也不打算加:
+
+- 全部便捷指令:`/fly` `/flyspeed` `/god` `/aura` `/minespeed` `/repair` `/setcount`,
+  以及对应的 `GodHandler` / `AuraHandler` / `MineSpeedHandler` 和两端同步用的 `ClientFlags`、`PlayerFlagsMsg`。
+- **`/vacuum`(一键收取附近容器)** 及其别名 `/sweep`、默认不绑定的那个快捷键、`ContainerVacuum`。
+- 合成终端(`/psgrid`)与 JEI 一键填料 —— 界面只有普通终端这一种形态,
+  `PortableStorageMenu` 回到"只管 36 格背包"。
+- CustomNPCs 集成(连带唯一那个 mixin)、Lootr 集成 —— 前者是 DeceasedCraft 专属,
+  后者只为 `/vacuum` 存在。
+- `/glow` 掉落物浮空名牌。
+
+剩下的仍是全套:拼音搜索、标签分类、排序、锁定格、自动补货、磁铁、中键取方块、
+一键收纳(F)、无限容量。
+
+### 构建
+- 换成 **Fabric Loom 1.17**,Gradle 升到 **9.7.1**(Loom 1.17 要求 ≥9.5)。
+- 映射用**官方 Mojang 映射**而不是 Yarn:代码整体是从 Forge 分支搬过来的,一水儿 Mojmap 名字。
+- Gradle wrapper 改走**腾讯镜像**。`services.gradle.org` 会 307 跳到 GitHub Releases,
+  而 GitHub 下载在国内常常 SSL 握手就断,wrapper 根本拉不下发行版。
+- PinIn 改用 Loom 的 `include` 内嵌(原来是 Forge 的 jarJar),照旧排除 fastutil。
+- 配置从两份 `ForgeConfigSpec` toml 换成一个手写的 `config/portablestorage.json`。
+- 开发用的 run 目录改成 `run/fabric-client` / `run/fabric-server`,不跟 Forge 分支抢同一个世界
+  —— 共用会被高版本单向升级,切回去就打不开了。
+
+### 移植中改掉的地方
+- **网络层**:Forge 的 `SimpleChannel` + 消息 id 换成 Fabric 一消息一频道。消息类只留
+  `encode`/`decode`(两端通用),收包后干什么写在 `PsNetwork`(服务端)和 `PsClientNetwork`(客户端)。
+  两者刻意分家 —— 后者要碰 `ClientPlayNetworking`,专用服务端上那些类不存在。
+- **tick**:Fabric 没有"每玩家 tick"事件,磁铁和自动补货改成在 `END_SERVER_TICK` 里自己遍历在线玩家。
+- **玩家下线清理**:补货的背包快照、界面的搜索词/翻页位置这两份按 UUID 的运行时状态,
+  下线时一并丢掉。Forge 那边一直没清,公服上会是纯增长。
+- 1.20.2 的 API 差异:`SavedData.Factory`、`renderBackground` 多了鼠标位置、
+  `mouseScrolled` 分横竖两个量、`EditBox#tick` 没了。
+- 几处原来吃 Forge 扩展的调用换回原版:`Slot#getSlotIndex` → `getContainerSlot`、
+  `KeyMapping#isActiveAndMatches` → `matches`、`BlockState#getCloneItemStack(HitResult,…)` →
+  `Block#getCloneItemStack`(少了双台阶点上/下半的区分,不值得为它自造一套)。
+
+---
+
 ## 2026-08-18
 
 ### 新增

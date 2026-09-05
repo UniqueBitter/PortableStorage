@@ -6,13 +6,12 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Predicate;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import ltd.mc233.core.PinInUtil;
 
@@ -55,30 +54,8 @@ public final class PlayerStorage {
     private int sortMode;
     /** 磁铁档位: 0=关 1=优先进背包 2=直接进仓库。 */
     private int magnetMode;
-    /** /god 无敌。 */
-    private boolean god;
-    /** /minespeed 挖掘加速开关。 */
-    private boolean mineSpeedOn;
-    /** /minespeed 倍数。和开关分开存, 关掉再开还是上次那个倍数。 */
-    private int mineSpeed = 5;
-    /**
-     * 界面模式: false=普通终端, true=合成终端(多一个 3×3 + 结果格)。
-     * 由 /psgrid 切换, 下次开界面生效。
-     */
-    private boolean craftMode;
-    /** /aura 杀怪光环开关。 */
-    private boolean auraOn;
-    /**
-     * /aura 半径(格)。和开关分开存, 所以关掉再开还是上次那个半径, 不会被重置回默认值。
-     * 上限 128: 再大也没意义 —— 超出模拟距离的实体压根没加载, 查了也是空。
-     */
-    private int auraRadius = 10;
 
     // ===== 物品 =====
-
-    public int typeCount() {
-        return byKey.size();
-    }
 
     public StorageEntry byId(long id) {
         return byId.get(id);
@@ -86,10 +63,6 @@ public final class PlayerStorage {
 
     public StorageEntry byKey(StackKey key) {
         return byKey.get(key);
-    }
-
-    public boolean has(StackKey key) {
-        return byKey.containsKey(key);
     }
 
     /**
@@ -127,36 +100,6 @@ public final class PlayerStorage {
     }
 
     /**
-     * 合计所有"符合某谓词"的物品数量。
-     * <p>
-     * 谓词而不是精确键匹配, 是给 CustomNPCs 集成用的 —— CNPC 判"这件物品算不算需要的那件"有它自己的规则
-     * (可忽略耐久 / 忽略 NBT), 那边直接把 CNPC 的判定函数包成谓词传进来, 保证与 CNPC 零分歧。
-     */
-    public long countMatching(Predicate<ItemStack> match) {
-        long sum = 0;
-        for (StorageEntry e : byKey.values()) {
-            if (match.test(e.proto())) sum += e.count();
-        }
-        return sum;
-    }
-
-    /** 从符合谓词的行里(按放入先后)最多扣 need 个, 返回实际扣到的数量。 */
-    public long extractMatching(long need, Predicate<ItemStack> match) {
-        if (need <= 0) return 0;
-        List<StorageEntry> hits = new ArrayList<>();
-        for (StorageEntry e : byKey.values()) {
-            if (match.test(e.proto())) hits.add(e);
-        }
-        hits.sort(Comparator.comparingLong(StorageEntry::id)); // 先放进来的先扣, 行为可预期
-        long got = 0;
-        for (StorageEntry e : hits) {
-            if (got >= need) break;
-            got += extract(e.id(), need - got);
-        }
-        return got;
-    }
-
-    /**
      * 按标签过滤 + 拼音/中英模糊搜索 + 排序, 返回完整结果(分页由调用方切窗口)。
      *
      * @param tabId -1=全部, 0=未分类, >=1=该标签
@@ -177,7 +120,7 @@ public final class PlayerStorage {
         boolean desc = sort > 0 && sort % 2 == 1;
         Comparator<StorageEntry> c = switch (by) {
             case 1 -> Comparator.comparingLong(StorageEntry::count);
-            case 2 -> Comparator.comparing(e -> String.valueOf(ForgeRegistries.ITEMS.getKey(e.proto().getItem())));
+            case 2 -> Comparator.comparing(e -> String.valueOf(BuiltInRegistries.ITEM.getKey(e.proto().getItem())));
             case 3 -> Comparator.comparingLong(StorageEntry::seq);
             default -> Comparator.comparing(StorageEntry::name);
         };
@@ -292,56 +235,6 @@ public final class PlayerStorage {
         magnetMode = (magnetMode + 1) % 3;
     }
 
-    public boolean god() {
-        return god;
-    }
-
-    public void setGod(boolean v) {
-        god = v;
-    }
-
-    public boolean mineSpeedOn() {
-        return mineSpeedOn;
-    }
-
-    public void setMineSpeedOn(boolean on) {
-        mineSpeedOn = on;
-    }
-
-    public int mineSpeed() {
-        return mineSpeed;
-    }
-
-    public void setMineSpeed(int multiplier) {
-        // 上不封顶到 10000 纯粹是防手滑输个天文数字; 实际效果早就被
-        // MineSpeedHandler 的单 tick 进度上限截住了, 再大也只是"顶到最快"。
-        mineSpeed = Math.max(1, Math.min(10000, multiplier));
-    }
-
-    public boolean craftMode() {
-        return craftMode;
-    }
-
-    public void setCraftMode(boolean v) {
-        craftMode = v;
-    }
-
-    public boolean auraOn() {
-        return auraOn;
-    }
-
-    public void setAuraOn(boolean on) {
-        auraOn = on;
-    }
-
-    public int auraRadius() {
-        return auraRadius;
-    }
-
-    public void setAuraRadius(int radius) {
-        auraRadius = Math.max(1, Math.min(128, radius));
-    }
-
     // ===== 存档 =====
 
     public CompoundTag save() {
@@ -355,12 +248,6 @@ public final class PlayerStorage {
         tag.putInt("LastTab", lastTab);
         tag.putInt("SortMode", sortMode);
         tag.putInt("MagnetMode", magnetMode);
-        tag.putBoolean("God", god);
-        tag.putBoolean("MineSpeedOn", mineSpeedOn);
-        tag.putInt("MineSpeed", mineSpeed);
-        tag.putBoolean("AuraOn", auraOn);
-        tag.putInt("AuraRadius", auraRadius);
-        tag.putBoolean("CraftMode", craftMode);
 
         ListTag tabList = new ListTag();
         for (Tab t : tabs) {
@@ -388,17 +275,6 @@ public final class PlayerStorage {
         s.lastTab = tag.contains("LastTab") ? tag.getInt("LastTab") : TAB_ALL;
         s.sortMode = tag.getInt("SortMode");
         s.magnetMode = tag.getInt("MagnetMode");
-        s.god = tag.getBoolean("God");
-        // 早先是个 boolean(只有开/关), 老存档读成"快速"档
-        // 早先存的是"挖掘档位"(0关/1快/2瞬破), 现在换成倍速。老存档只取"开着没"这一位。
-        s.mineSpeedOn = tag.contains("MineSpeedOn") ? tag.getBoolean("MineSpeedOn")
-            : (tag.getInt("BreakMode") > 0 || tag.getBoolean("InstaBreak"));
-        if (tag.contains("MineSpeed")) s.setMineSpeed(tag.getInt("MineSpeed"));
-        // 早先半径为 0 就代表关; 现在开关单独存, 老存档按"半径>0 即开着"读
-        int savedRadius = tag.getInt("AuraRadius");
-        s.auraOn = tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0;
-        s.craftMode = tag.getBoolean("CraftMode");
-        if (savedRadius > 0) s.setAuraRadius(savedRadius);
 
         ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);
         for (int i = 0; i < tabList.size(); i++) {

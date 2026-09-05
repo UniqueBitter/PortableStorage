@@ -3,6 +3,5 @@
   "key.categories.portablestorage": "Portable Storage",
   "key.portablestorage.open": "Open Portable Storage",
   "key.portablestorage.magnet": "Cycle Magnet Mode",
-  "key.portablestorage.depositall": "Deposit All",
-  "key.portablestorage.vacuum": "Vacuum Nearby Containers (unbound)"
+  "key.portablestorage.depositall": "Deposit All"
 }
