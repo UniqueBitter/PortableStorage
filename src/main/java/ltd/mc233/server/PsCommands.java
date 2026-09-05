@@ -65,6 +65,19 @@ public final class PsCommands {
                                             StringArgumentType.getString(ctx, "容器类型"))))));
         }
 
+        // 界面模式: 普通终端 / 合成终端(多一个 3×3)。下次开界面生效。
+        for (String name : new String[] { "psgrid", "pscraft" }) {
+            d.register(
+                Commands.literal(name)
+                    .requires(s -> s.hasPermission(LEVEL))
+                    .executes(ctx -> {
+                        ServerPlayer p = ctx.getSource().getPlayerOrException();
+                        return setCraftMode(ctx.getSource(), !StorageService.storage(p).craftMode());
+                    })
+                    .then(Commands.literal("on").executes(ctx -> setCraftMode(ctx.getSource(), true)))
+                    .then(Commands.literal("off").executes(ctx -> setCraftMode(ctx.getSource(), false))));
+        }
+
         // ===== 便捷指令 =====
         d.register(Commands.literal("fly").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::fly));
 
@@ -154,6 +167,17 @@ public final class PsCommands {
         StorageService.refresh(p);
         msg(src, "已从 " + r.containers() + " 个容器收走 " + r.stacks() + " 组物品", ChatFormatting.GREEN);
         return r.stacks();
+    }
+
+    /** 切界面模式。改的是下次开界面用哪套槽位, 所以只能等下次开 —— 两端槽位数必须一致。 */
+    private static int setCraftMode(CommandSourceStack src, boolean on)
+        throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        StorageService.storage(p).setCraftMode(on);
+        StorageService.data(p).setDirty();
+        msg(src, on ? "界面: 合成终端(下次打开生效)" : "界面: 普通终端(下次打开生效)",
+            on ? ChatFormatting.GREEN : ChatFormatting.YELLOW);
+        return 1;
     }
 
     // ===== 便捷 =====

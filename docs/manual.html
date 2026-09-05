@@ -618,6 +618,7 @@ footer {
       <li><a href="#tabs">标签分类</a></li>
       <li><a href="#deposit">收纳模式</a></li>
       <li><a href="#lock">锁定格与自动补货</a></li>
+      <li><a href="#craft">合成终端</a></li>
       <li class="group">收集</li>
       <li><a href="#magnet">磁铁</a></li>
       <li><a href="#vacuum">收取附近容器</a></li>
@@ -992,6 +993,72 @@ footer {
     </section>
 
     <!-- ===================== 磁铁 ===================== -->
+    <section id="craft">
+      <h2>合成终端</h2>
+      <p class="sub">
+        界面有两种形态：<strong>普通终端</strong>和<strong>合成终端</strong>。用
+        <code>/psgrid</code> 切换（别名 <code>/pscraft</code>，也可以带 <code>on</code> / <code>off</code>）。
+      </p>
+
+      <div class="note hard">
+        <span class="lbl">切换要等下次打开界面</span>
+        <p>
+          两种形态的槽位数不一样，而槽位数在客户端和服务端之间<strong>必须完全一致</strong>。
+          所以模式是在「打开界面」那一刻定下的，界面开着期间改不了。敲完
+          <code>/psgrid</code> 关掉再按 <kbd>B</kbd> 就是新形态了。
+        </p>
+        <p>模式随存档记住，换维度、重连、死亡都不会变回去。</p>
+      </div>
+
+      <p>
+        合成终端在面板<strong>右侧</strong>多出一个 3×3 加一个结果格 —— 面板加宽 59px，
+        <strong>高度不变</strong>，仓库那 6 行一行不少。
+        （之所以往右加而不是往下加：往下加要 282px 高，GUI 缩放开到 4 时 1080p 只有 270px 可用，界面会被截掉。）
+      </p>
+
+      <h3>三种摆料方式</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>方式</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td class="k">手动摆</td><td class="d">从仓库或背包把料拖进 3×3，和原版工作台一样。</td></tr>
+            <tr><td class="k">JEI 点 <kbd>+</kbd></td><td class="d">在 JEI 里翻到配方，点 <kbd>+</kbd>，料直接从<strong>随身仓库</strong>摆好。仓库没有的会从背包里抠。</td></tr>
+            <tr><td class="k"><kbd>Shift</kbd> + 点 <kbd>+</kbd></td><td class="d">尽量多填几份，最多 64 份。填的是「整数份」—— 凑不满一整份就停在上一份，不会出现八个格有料、第九个空着。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>做完自动补料</h3>
+      <p>
+        每做一次，被扣空的格子会<strong>自动从仓库再抓一份</strong>回来。所以按住
+        <kbd>Shift</kbd> 点结果格可以一直做下去，不用管料 —— 这是合成终端和「开在仓库里的工作台」的
+        全部区别。仓库里那种料没了，格子就空着，配方自然算不出结果，连做到此为止。
+      </p>
+
+      <div class="note">
+        <span class="lbl">连做一次最多做满 36 格</span>
+        <p>
+          <kbd>Shift</kbd> 连做<strong>只往背包里塞，塞不下就停</strong>，不会溢出回仓库。
+          因为补料来自无上限的仓库，一旦允许溢出，这个循环就只剩「料耗尽」一个出口 ——
+          几万次合成会把服务端卡死。想接着做，再点一下。
+        </p>
+      </div>
+
+      <h3>关界面时料不会掉一地</h3>
+      <p>
+        3×3 里剩的料会<strong>收回仓库</strong>，不像原版工作台那样撒在脚下。仓库无上限，一定收得下。
+      </p>
+
+      <div class="note">
+        <span class="lbl">JEI 那个 <kbd>+</kbd> 永远是可点的</span>
+        <p>
+          客户端手里没有仓库数据（它只拿到当前显示的那一页），判断不了料够不够，所以 JEI
+          不会把凑不齐的配方置灰。真凑不齐时服务端会在聊天栏回一句
+          <em>「仓库和背包里凑不齐这个配方」</em> —— 不是点了没反应。
+        </p>
+      </div>
+    </section>
+
     <section id="magnet">
       <h2>磁铁</h2>
       <p class="sub"><kbd>K</kbd> 键切档，动作栏上给提示。档位随存档记住。</p>
@@ -1082,6 +1149,10 @@ footer {
             <tr>
               <td class="k"><code class="cmd">/vacuum</code> <span style="color:var(--faint)">[范围] [容器类型]</span><br><code class="cmd">/sweep</code></td>
               <td class="d">把附近容器里的东西收进仓库。详见<a href="#vacuum">上一节</a>。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/psgrid</code> <span style="color:var(--faint)">[on | off]</span><br><code class="cmd">/pscraft</code></td>
+              <td class="d">切换普通终端 / 合成终端。无参 = 来回切。<strong>下次打开界面生效</strong>，详见<a href="#craft">合成终端</a>一节。</td>
             </tr>
           </tbody>
         </table>

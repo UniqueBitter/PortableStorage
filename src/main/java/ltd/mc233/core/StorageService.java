@@ -13,6 +13,7 @@ import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
@@ -55,8 +56,12 @@ public final class StorageService {
 
     public static void open(ServerPlayer player) {
         syncLockedSlots(player); // 先补满锁定格, 再开界面, 免得玩家看到过期的背包
-        player.openMenu(
-            new SimpleMenuProvider((id, inv, p) -> new PortableStorageMenu(id, inv), PortableStorage.title()));
+        // 模式必须跟着开界面的包一起过去: 两端槽位数得一致, 客户端要照着建同样多的 Slot
+        boolean craft = storage(player).craftMode();
+        NetworkHooks.openScreen(
+            player,
+            new SimpleMenuProvider((id, inv, p) -> new PortableStorageMenu(id, inv, craft), PortableStorage.title()),
+            buf -> buf.writeBoolean(craft));
         // 具体哪一页由客户端界面初始化时来要(带上它自己的搜索词/滚动位置)
     }
 

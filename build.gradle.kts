@@ -19,6 +19,12 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 // 项目级仓库就会忽略 settings 里的那份。所以额外仓库也必须写在这里, 跟插件的那些并存。
 repositories {
     mavenCentral()
+    // JEI 的 API(只编译期用, 不打进产物)
+    maven {
+        name = "BlameJared"
+        url = uri("https://maven.blamejared.com/")
+        content { includeGroup("mezz.jei") }
+    }
     // PinIn(拼音模糊匹配引擎, NEI/JEI 中文搜索同款)只在 JitPack 上发布
     maven {
         name = "JitPack"
@@ -90,6 +96,11 @@ dependencies {
         version { prefer("1.6.0") }
         exclude(group = "it.unimi.dsi")
     })
+
+    // JEI: 只为了编译那个配方转移处理器。compileOnly = 不打进产物、不产生运行时依赖,
+    // 没装 JEI 时那个类根本不会被加载(JEI 自己扫 @JeiPlugin 才加载它)。
+    compileOnly("mezz.jei:jei-1.20.1-common-api:15.20.0.112")
+    compileOnly("mezz.jei:jei-1.20.1-forge-api:15.20.0.112")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

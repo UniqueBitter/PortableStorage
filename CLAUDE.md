@@ -56,7 +56,7 @@ ltd/mc233/
     ItemIndexer        算搜索索引(名字 + 完整 tooltip, 小写去色码)
     PinInUtil          拼音模糊匹配封装
     MagnetRouter       磁铁分流的纯算术(可单测)
-  menu/                PortableStorageMenu —— 只管界面里那 36 格玩家背包
+  menu/                PortableStorageMenu —— 界面里那 36 格背包, 合成模式下再加 3×3 + 结果格
   net/                 SimpleChannel + 各消息 record
   server/
     PsCommands         全部指令(权限等级都是 0, 由 LEVEL 一个常量控制)
@@ -67,7 +67,7 @@ ltd/mc233/
     AuraHandler        /aura 杀怪光环
     GodHandler         /god
   client/              界面、按钮、浮空名牌、CNPC 交易 tooltip
-  compat/              CustomNPCs 与 Lootr 集成(全反射)
+  compat/              CustomNPCs 与 Lootr 集成(全反射) + PsJeiPlugin(JEI 配方转移, compileOnly)
   mixin/               MixinNoppesUtilPlayer —— 唯一的 mixin
 ```
 
@@ -83,6 +83,18 @@ ltd/mc233/
 好处是宽度随便定、滚动条能放进面板里, 不受某张 176px 定宽箱子贴图的摆布。
 `drawPanel` / `drawSlot` 就是那套原版风格的画法; `drawSlot` 的入参是**物品那 16×16 的左上角**
 (和 `Slot.x/y` 含义一致), 边框往外扩 1px, 所以直接拿 `Slot.x/y` 调用就能对齐。
+
+### 合成终端是同一个 MenuType 的第二种形态
+`/psgrid` 切的是 `PlayerStorage.craftMode`, 开界面时通过 `IForgeMenuType` 的附加数据(一个 boolean)
+传给客户端, **不注册第二个 MenuType** —— 那条"唯一注册项"的规矩不破。
+
+两端槽位数必须一致, 所以模式**只能在下次开界面时生效**, 界面开着期间改不了。
+
+合成格的 `slotIndex` 是 0..8, 和快捷栏撞号。凡是按 `slotIndex` 做事的地方(锁定掩码、锁标记绘制)
+都得先用 `s.container == 玩家背包` 挡一道, 否则锁快捷栏第 3 格会连带把合成区第 3 格也点亮。
+
+结果格 Shift 连做**刻意只往背包里塞, 塞不下就停**。补料来自无上限的仓库, 一旦允许溢出回仓库,
+这个循环就只剩"料耗尽"一个出口, 几万次合成会把服务端卡死。以背包为闸, 一次最多做满 36 格。
 
 ### 数量用 long, 样板栈数量恒为 1
 `StorageEntry.proto` 只表示"是什么物品", 真正的数量在 `count`(long)里。原版 `ItemStack` 的数量在
@@ -149,6 +161,20 @@ persistent NBT。好处是死亡、换维度、重连都不会丢。改完记得
 没开过的箱子按普通容器读就是空的。`LootrCompat` 借它的 `ILootBlockEntity.unpackLootTable`
 现场生成那一份。**生成完必须把玩家记进 `getOpeners()` 并 `setOpened(true)`** ——
 不记的话玩家再手动开一次还能拿第二份, 等于刷物品。
+
+## JEI 集成
+
+只做一件事: 合成终端里点 JEI 配方的 `+`, 从随身仓库把料摆进 3×3。
+
+JEI 那套自带的转移只会在**已有的 Slot 之间**搬东西, 而料在仓库里 —— 那儿根本没有 Slot,
+所以只能自己写 `IRecipeTransferHandler`。客户端**只发一个配方 id**, 配料匹配全在服务端做:
+客户端压根不知道仓库里有什么(它只拿到当前那一页), 让它挑料就得先把上万种物品同步过去。
+
+因此客户端也判断不了"料够不够", JEI 那个 `+` 只能一直是可点的; 真凑不齐时由服务端回一句话,
+否则表现为"点了没反应"。
+
+JEI 是 `compileOnly` 依赖。`PsJeiPlugin` 只被 JEI 自己的 `@JeiPlugin` 扫描找到,
+mod 里没有任何地方引用它 —— 所以没装 JEI 时这个类根本不会被加载, 也就不需要反射。
 
 ## 写代码的约定
 

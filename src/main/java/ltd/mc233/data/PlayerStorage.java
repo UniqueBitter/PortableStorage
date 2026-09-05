@@ -61,6 +61,11 @@ public final class PlayerStorage {
     private boolean mineSpeedOn;
     /** /minespeed 倍数。和开关分开存, 关掉再开还是上次那个倍数。 */
     private int mineSpeed = 5;
+    /**
+     * 界面模式: false=普通终端, true=合成终端(多一个 3×3 + 结果格)。
+     * 由 /psgrid 切换, 下次开界面生效。
+     */
+    private boolean craftMode;
     /** /aura 杀怪光环开关。 */
     private boolean auraOn;
     /**
@@ -313,6 +318,14 @@ public final class PlayerStorage {
         mineSpeed = Math.max(1, Math.min(10000, multiplier));
     }
 
+    public boolean craftMode() {
+        return craftMode;
+    }
+
+    public void setCraftMode(boolean v) {
+        craftMode = v;
+    }
+
     public boolean auraOn() {
         return auraOn;
     }
@@ -347,6 +360,7 @@ public final class PlayerStorage {
         tag.putInt("MineSpeed", mineSpeed);
         tag.putBoolean("AuraOn", auraOn);
         tag.putInt("AuraRadius", auraRadius);
+        tag.putBoolean("CraftMode", craftMode);
 
         ListTag tabList = new ListTag();
         for (Tab t : tabs) {
@@ -383,6 +397,7 @@ public final class PlayerStorage {
         // 早先半径为 0 就代表关; 现在开关单独存, 老存档按"半径>0 即开着"读
         int savedRadius = tag.getInt("AuraRadius");
         s.auraOn = tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0;
+        s.craftMode = tag.getBoolean("CraftMode");
         if (savedRadius > 0) s.setAuraRadius(savedRadius);
 
         ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);

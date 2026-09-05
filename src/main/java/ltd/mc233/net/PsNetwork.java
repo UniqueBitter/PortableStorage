@@ -73,6 +73,14 @@ public final class PsNetwork {
             PickFromStorageMsg::decode,
             PickFromStorageMsg::handle,
             Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        // JEI 的 "+" 一键填料(装了 JEI 才会发)
+        CHANNEL.registerMessage(
+            id++,
+            FillCraftMsg.class,
+            FillCraftMsg::encode,
+            FillCraftMsg::decode,
+            FillCraftMsg::handle,
+            Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(
             id++,
             PageResultMsg.class,

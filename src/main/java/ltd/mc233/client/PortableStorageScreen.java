@@ -54,6 +54,13 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     // 好处是滚动条能放进面板里、宽度随便定, 不受某张 176px 定宽贴图的摆布。
     private static final int PANEL_W = 195;
     private static final int PANEL_H = 222;
+    /**
+     * 合成模式往右加出来的宽度(3×3 + 结果格那一列)。
+     * <p>
+     * 刻意加宽而不是加高: 高度方向已经 222px, 再加 60 就是 282 —— GUI 缩放开到 4 时 1080p 只有
+     * 270px 可用, 界面会被截掉。宽度那边宽裕得多(1920/4 = 480), 加 59 毫无压力。
+     */
+    private static final int CRAFT_EXTRA = 59;
     private static final int BAR_X = 175; // 滚动条(面板内, 网格右侧)
     private static final int BAR_W = 12;
 
@@ -121,7 +128,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     public PortableStorageScreen(PortableStorageMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
-        this.imageWidth = PANEL_W;
+        this.imageWidth = menu.craftMode() ? PANEL_W + CRAFT_EXTRA : PANEL_W;
         this.imageHeight = PANEL_H;
     }
 
@@ -400,10 +407,31 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
             g.renderItemDecorations(this.font, stack, x, y, this.countLabels[i]);
         }
 
-        // 锁定标记画在最后, 盖在物品图标之上
+        if (this.menu.craftMode()) {
+            g.drawString(this.font, "合成", PortableStorageMenu.CRAFT_X, 16, LABEL_COLOR, false);
+            drawDownArrow(g, PortableStorageMenu.RESULT_X + 8, PortableStorageMenu.CRAFT_Y + 56);
+        }
+
+        // 锁定标记画在最后, 盖在物品图标之上。
+        // 只认背包那 36 格: 合成格自己的 slotIndex 也是 0..8, 不挡掉的话中键锁了快捷栏第 3 格,
+        // 合成区第 3 格也会跟着亮个锁。
         for (Slot s : this.menu.slots) {
+            if (!isInvSlot(s)) continue;
             if ((this.lockMask & (1L << s.getSlotIndex())) != 0) drawLockMarker(g, s.x, s.y);
         }
+    }
+
+    /** 这个格子是不是玩家背包的格(而不是合成格)。锁定只对背包有意义。 */
+    private boolean isInvSlot(Slot s) {
+        return this.minecraft != null && this.minecraft.player != null
+            && s.container == this.minecraft.player.getInventory();
+    }
+
+    /** 3×3 指向结果格的那个下箭头。 */
+    private static void drawDownArrow(GuiGraphics g, int cx, int y) {
+        final int c = 0xFF6E6E6E;
+        g.fill(cx - 1, y, cx + 2, y + 7, c); // 竖杆
+        for (int i = 0; i < 4; i++) g.fill(cx - 3 + i, y + 7 + i, cx + 4 - i, y + 8 + i, c); // 箭头
     }
 
     /** 锁定标记: 整格淡金高亮 + 右上角小挂锁, 在任何物品上都读得清。 */
@@ -584,9 +612,10 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         }
 
         // 中键 = 锁定/解锁鼠标下的背包格。同样本地先翻, 锁标记立刻出现/消失。
+        // 合成格不参与 —— 它们的 slotIndex 和快捷栏撞号, 锁过去等于锁错格。
         if (button == 2) {
             Slot s = slotUnderMouse(mx, my);
-            if (s != null) {
+            if (s != null && isInvSlot(s)) {
                 int slot = s.getSlotIndex();
                 if (slot >= 0 && slot < 64) {
                     this.lockMask ^= 1L << slot;

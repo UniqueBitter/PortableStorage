@@ -5,8 +5,8 @@ import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModLoadingContext;
@@ -44,7 +44,11 @@ public final class PortableStorage {
         .create(ForgeRegistries.MENU_TYPES, MODID);
 
     public static final RegistryObject<MenuType<PortableStorageMenu>> STORAGE_MENU = MENUS
-        .register("storage", () -> new MenuType<>(PortableStorageMenu::new, FeatureFlags.DEFAULT_FLAGS));
+        .register(
+            "storage",
+            // 用 Forge 那个带附加数据的工厂, 好让"普通/合成"模式跟着开界面的包一起过去。
+            // 仍然只有这一个 MenuType —— 合成模式不额外注册东西。
+            () -> IForgeMenuType.create((id, inv, buf) -> new PortableStorageMenu(id, inv, buf.readBoolean())));
 
     public static Component title() {
         return Component.translatable("container.portablestorage.storage");
