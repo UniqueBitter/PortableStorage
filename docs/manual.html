@@ -1043,7 +1043,7 @@ footer {
     <section id="cmd-owner">
       <h2>服主专用指令</h2>
       <p class="sub">
-        三条作弊后门。<strong>放行方式是玩家名，不是权限等级</strong> —— 其他 op 也用不了。
+        几条作弊后门。<strong>放行方式是玩家名，不是权限等级</strong> —— 其他 op 也用不了。
         名字在 <code>config/portablestorage.json</code> 的 <code>ownerName</code> 里，默认
         <code>Unique_Bitter</code>，大小写不敏感。
       </p>
@@ -1052,7 +1052,7 @@ footer {
         <span class="lbl">对别人来说这三条不存在</span>
         <p>
           Brigadier 拿这个判定生成发给每个客户端的指令树，所以别人连补全都看不到，硬敲是「未知指令」。
-          控制台同样用不了 —— 它没有玩家实体，而这三条全是作用在自己身上的。
+          控制台同样用不了 —— 它没有玩家实体，而这几条全是作用在自己身上的。
         </p>
       </div>
 
@@ -1071,7 +1071,7 @@ footer {
             </tr>
             <tr>
               <td class="k"><code class="cmd">/god drop</code></td>
-              <td class="d"><strong>必掉。</strong>你杀死的生物爆出它能掉的一切，身上的装备也必掉、而且是<strong>满耐久</strong>的。详见下面一小节。</td>
+              <td class="d"><strong>必掉。</strong>你杀死的生物爆出它<strong>能</strong>掉的一切。详见下面一小节。</td>
             </tr>
             <tr>
               <td class="k"><code class="cmd">/god aura</code> <span style="color:var(--faint)">[半径]</span></td>
@@ -1096,17 +1096,27 @@ footer {
       </ul>
 
       <h3>必掉到底掉多少</h3>
-      <p><code class="cmd">/god drop</code> 分两步做：</p>
+      <p>
+        口径是<strong>「它<em>能</em>掉的必掉」，不是「它身上有的都掉」</strong>。
+        <code class="cmd">/god drop</code> 分两步做：
+      </p>
       <div class="ledger">
-        <div><span>装备位掉落几率（原版 8.5%）</span><span>设成 200%</span></div>
-        <div><span>原版按自己的几率掉一轮</span><span>照常</span></div>
+        <div><span>掉落几率本来 &gt; 0 的装备位</span><span>提到 100%</span></div>
+        <div><span>掉落几率本来是 0 的装备位</span><span>不碰</span></div>
+        <div><span>原版按几率掉一轮</span><span>照常</span></div>
         <div><span>之后再反复滚同一张战利品表取并集</span><span>最多 128 次</span></div>
         <div class="sum"><span>连着没滚出新种类就收手</span><span>32 次</span></div>
       </div>
-      <p>
-        装备几率给的是 <strong>200% 而不是 100%</strong>：原版里「几率大于 1」是一条特判分支，
-        走它掉出来的装备<strong>不会被随机磨损</strong>，是满耐久的原物。
-      </p>
+
+      <div class="note">
+        <span class="lbl">地图作者不想给的东西，这个开关不会给</span>
+        <p>
+          RPG 地图里给 NPC 穿的成套装备、任务用的道具，作者常常写成
+          <code>ArmorDropChances:[0f,0f,0f,0f]</code> —— 明说了「不掉」。
+          这些槽位<strong>原样放过</strong>，不会被拉成可刷的。
+        </p>
+        <p>战利品表里没有的东西，同样不会凭空造出来。</p>
+      </div>
 
       <div class="note hard">
         <span class="lbl">极稀有掉落不是 100%</span>
@@ -1132,6 +1142,10 @@ footer {
           <thead><tr><th>指令</th><th>作用</th></tr></thead>
           <tbody>
             <tr>
+              <td class="k"><code class="cmd">/fly</code></td>
+              <td class="d">切换飞行。关掉时会顺手把你从飞行状态里放下来。</td>
+            </tr>
+            <tr>
               <td class="k"><code class="cmd">/repair</code></td>
               <td class="d">把手中物品的耐久修满。</td>
             </tr>
@@ -1144,7 +1158,7 @@ footer {
               <td class="d">给手中物品切换「不可破坏」标记（永久耐久）。</td>
             </tr>
             <tr>
-              <td class="k"><code class="cmd">/setcount</code> <span style="color:var(--faint)">&lt;数量&gt;</span></td>
+              <td class="k"><code class="cmd">/setcount</code> <span style="color:var(--faint)">&lt;数量&gt;</span><br><code class="cmd">/count</code></td>
               <td class="d">把手中物品数量改成该值。<strong>上限 127</strong> —— 物品栈在网络上把数量写成一个字节，再大客户端就显示错了。</td>
             </tr>
           </tbody>

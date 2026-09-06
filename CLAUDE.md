@@ -13,10 +13,11 @@
    全 mod 唯一的注册项是一个 `MenuType`(见 `PortableStorage.STORAGE_MENU`)。
 2. **容量没有上限。** 能存多少种物品完全不受限制。代码里不应该出现任何"放不下 / 仓库满了"的分支 ——
    如果你在写这种判断, 说明理解错了。
-3. **这一支只做仓库本体 + 三条服主后门。** `/fly` `/flyspeed` `/aura` `/minespeed`、`/vacuum`、
-   合成终端、掉落物浮空名牌、CustomNPCs / Lootr / JEI 集成 —— 这些都在 `1.20.1-forge` 分支上,
+3. **这一支只做仓库本体 + 几条服主后门。** `/flyspeed` `/minespeed`、`/vacuum`、合成终端、
+   掉落物浮空名牌、CustomNPCs / Lootr / JEI 集成 —— 这些都在 `1.20.1-forge` 分支上,
    **刻意没有移植过来**。要加之前先问, 别顺手补上。
-   例外是后来按要求加回的 `/god` `/repair` `/setcount`, 见下面"作弊指令"一节。
+   后来按要求加回的是 `/god` `/fly` `/repair` `/setcount`, 见下面"作弊指令"一节;
+   那边独立的 `/aura` 并成了 `/god aura`。
 
 ## 分支
 
@@ -65,7 +66,7 @@ ltd/mc233/
   menu/                   PortableStorageMenu —— 只管界面里那 36 格玩家背包
   net/                    频道 id + 消息 record + 服务端收包(PsNetwork)
   server/
-    PsCommands            /psreload(所有人) + /god /repair /setcount(仅 ownerName)
+    PsCommands            /psreload(所有人) + /god /fly /repair /setcount(仅 ownerName)
     MagnetHandler         磁铁
     RestockHandler        锁定格自动补货
     GodHandler            /god 那六项的实现(免伤/必杀/必掉走伤害与死亡事件, 范围击杀/饱食/清负面走 tick)
@@ -98,7 +99,7 @@ NBT 里是一个字节, 存不下大数。任何时候都别把总数塞回 Item
 到客户端就丢了自定义名, 界面显示会和仓库里实际存的对不上。`Bufs` 把 NBT 原样发过去。
 
 ### 作弊指令按玩家名放行, 不看权限等级
-`/god` `/repair` `/setcount` 三条的 `requires` 是 `PsCommands.isOwner` —— 比对
+`/god` `/fly` `/repair` `/setcount`(别名 `/count`) 的 `requires` 是 `PsCommands.isOwner` —— 比对
 `config/portablestorage.json` 里的 `ownerName`(默认 `Unique_Bitter`, 大小写不敏感)。
 **别改成 `hasPermission(N)`**: 那样全服的 op 都能用, 而这几条是给服主一个人留的。
 
@@ -114,10 +115,15 @@ Fabric 的 `ServerLivingEntityEvents.ALLOW_DAMAGE` 只能允许/取消, **改不
 不在事件里"取消 + 另补一记致命伤"是因为那会在 `hurt()` 的调用栈里重入 `hurt()`, 还得自己防递归。
 
 ### /god 的"必掉"是两半, 挂在两个不同的时机上
-1. **装备必掉**在 `ALLOW_DAMAGE` 里做: `mob.setDropChance(slot, 2.0F)`。必须赶在死亡之前设,
-   因为 `Mob#dropCustomDeathLoot` 读的就是这几个几率。
-   给 **2.0 而不是 1.0** 是有意的 —— 原版那里"几率 > 1"是一条特判分支, 走它掉出来的装备
-   **不会被随机磨损**, 也不要求"最近被玩家打过"。
+1. **装备必掉**在 `ALLOW_DEATH` 里做 —— 那个事件只在"这一下确实致命"时触发, 且仍排在
+   `die()` → `dropAllDeathLoot` 之前。**别挪回 `ALLOW_DAMAGE`**: 那样没打死的怪也会被永久改掉几率。
+
+   两条口径不能放宽:
+   - **只提本来就 > 0 的槽位。** 几率写死为 0 的(RPG 地图给 NPC 穿的成套装备、任务道具, 常见
+     `ArmorDropChances:[0f,0f,0f,0f]`)一律不碰 —— 拉满就等于把地图作者压根没打算给的东西
+     变成可刷的。读几率用的是 `Mob#getEquipmentDropChance`, 靠 access widener 开出来的。
+   - **提到 1.0, 不是 2.0。** 原版那里"几率 > 1"是另一条分支, 掉出来的装备不磨损。
+     那已经超出"必掉", 是额外白送。
 2. **补齐战利品表**在 `AFTER_DEATH` 里做。Fabric 把这个事件注入在 `die()` 里
    `broadcastEntityEvent` 那一句, 排在 `dropAllDeathLoot` **之后**, 所以这时候原版该掉的已经落地,
    这里补的是额外的。
@@ -127,6 +133,8 @@ Fabric 的 `ServerLivingEntityEvents.ALLOW_DAMAGE` 只能允许/取消, **改不
 函数 / 标签, 不值得)。连着 32 次没滚出新种类就收手, 最多 128 次。
 **后果是极稀有掉落不是 100%**: 2.5% 的凋灵骷髅头在 128 次里约 96% 会出。改这两个常量前先想清楚
 范围击杀正在批量杀怪时的开销。
+
+整条的口径是**它能掉的必掉**, 不是"它有的都掉"。战利品表里没有的东西不会凭空造出来。
 
 并集的键直接用了数据层的 `StackKey`(物品 + NBT), 所以附魔不同的两把剑算两种。
 

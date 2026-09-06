@@ -12,6 +12,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.ItemStack;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -24,9 +25,9 @@ import ltd.mc233.data.PlayerStorage;
  * 服务端指令, 分两类:
  * <ul>
  * <li><b>仓库维护</b>(/psreload): 谁都能用, 只重建自己仓库的搜索索引, 无副作用。</li>
- * <li><b>作弊后门</b>(/god /repair /setcount): <b>只有配置里那个人能用</b>, 见 {@link #isOwner}。</li>
+ * <li><b>作弊后门</b>(/god /fly /repair /setcount): <b>只有配置里那个人能用</b>, 见 {@link #isOwner}。</li>
  * </ul>
- * 1.20.1-forge 那边还有 /fly /flyspeed /minespeed /vacuum 等等, 那些是给自用整合包配的,
+ * 1.20.1-forge 那边还有 /flyspeed /minespeed /vacuum 等等, 那些是给自用整合包配的,
  * 跟"随身仓库"本身没关系, 移植时砍掉了。那边独立的 /aura 在这里并成了 /god aura。
  */
 public final class PsCommands {
@@ -95,6 +96,8 @@ public final class PsCommands {
         }
         d.register(god);
 
+        d.register(Commands.literal("fly").requires(PsCommands::isOwner).executes(PsCommands::fly));
+
         d.register(
             Commands.literal("repair")
                 .requires(PsCommands::isOwner)
@@ -102,12 +105,15 @@ public final class PsCommands {
                 .then(Commands.literal("all").executes(ctx -> repairAll(ctx.getSource())))
                 .then(Commands.literal("eternal").executes(ctx -> toggleUnbreakable(ctx.getSource()))));
 
-        d.register(
-            Commands.literal("setcount")
-                .requires(PsCommands::isOwner)
-                .then(
-                    Commands.argument("数量", IntegerArgumentType.integer(1, 127))
-                        .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
+        // /count 是别名 —— 手上肌肉记忆敲的是这个短的
+        for (String name : new String[] { "setcount", "count" }) {
+            d.register(
+                Commands.literal(name)
+                    .requires(PsCommands::isOwner)
+                    .then(
+                        Commands.argument("数量", IntegerArgumentType.integer(1, 127))
+                            .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
+        }
     }
 
     /** /god 的六个子命令。声明顺序就是状态行里的显示顺序。 */
@@ -161,6 +167,22 @@ public final class PsCommands {
             sb.append("  ");
         }
         msg(src, sb.toString().trim(), s.anyGod() ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        return 1;
+    }
+
+    /**
+     * 切换飞行。
+     * <p>
+     * 关掉时要顺手把 {@code flying} 也清掉 —— 只清 {@code mayfly} 的话玩家会保持在飞行状态里,
+     * 落不下来。改完必须 {@code onUpdateAbilities()} 推给客户端, 否则两端判定不一致。
+     */
+    private static int fly(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        Abilities a = p.getAbilities();
+        a.mayfly = !a.mayfly;
+        if (!a.mayfly) a.flying = false;
+        p.onUpdateAbilities();
+        msg(ctx.getSource(), "飞行: " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
 

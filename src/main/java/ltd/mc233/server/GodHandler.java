@@ -36,6 +36,9 @@ import ltd.mc233.data.StackKey;
  * /god 的六项: 免伤、攻击必杀、必掉、范围击杀、常驻饱食、自动清负面。六项各自独立开关。
  * <p>
  * 免伤/必杀/必掉挂在伤害与死亡事件上, 范围击杀和后两项在 tick 里做。
+ * <p>
+ * "必掉"的口径是<b>它能掉的必掉</b>, 不是"它身上有的都掉" —— 几率明写为 0 的装备位不碰,
+ * 战利品表里没有的东西也不会凭空造出来。地图作者不想给的东西, 这个开关不该给。
  */
 public final class GodHandler {
 
@@ -81,12 +84,19 @@ public final class GodHandler {
                     entity.setAbsorptionAmount(0);
                     entity.setHealth(0.001F);
                 }
-
-                // 必掉的第一半: 装备必掉, 且掉的是满耐久的。
-                // 必须赶在死亡之前设 —— dropCustomDeathLoot 读的就是这几个几率。
-                if (s.godDrop() && entity instanceof Mob mob) forceEquipmentDrops(mob);
             }
             return true;
+        });
+
+        // 必掉的第一半: 装备。挂在 ALLOW_DEATH 而不是 ALLOW_DAMAGE ——
+        // 这个事件只在"这一下确实致命"时触发, 且仍排在 die() → dropAllDeathLoot 之前。
+        // 挂在伤害事件上的话, 没打死的怪会被永久改掉几率, 白留一身后遗症。
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (source.getEntity() instanceof ServerPlayer killer && entity != killer
+                && StorageService.storage(killer).godDrop() && entity instanceof Mob mob) {
+                forceEquipmentDrops(mob);
+            }
+            return true; // 只是搭个便车改几率, 死亡本身照常
         });
 
         // 必掉的第二半: 原版按自己的几率掉完之后, 再把"这张表还能掉出什么"补上。
@@ -108,14 +118,22 @@ public final class GodHandler {
     }
 
     /**
-     * 把六个装备位的掉落几率设成 <b>2.0</b> 而不是 1.0。
+     * 把装备位的掉落几率提到必掉 —— 但<b>只提本来就大于 0 的那些</b>。
      * <p>
-     * 原版 {@code Mob#dropCustomDeathLoot} 里 {@code 几率 > 1} 是一个特判: 走这条分支时装备
-     * <b>不会被随机磨损</b>, 而且不要求"最近被玩家打过"。所以 2.0 比 1.0 更符合"必掉"的本意 ——
-     * 掉出来的是满耐久的原物。
+     * 几率为 0 的槽位一律不碰。地图作者给 NPC 穿的成套装备、任务用的道具, 常常是
+     * {@code ArmorDropChances:[0f,0f,0f,0f]} 明写着"不掉"的; 一律拉满就等于把人家压根没打算
+     * 给出去的东西变成可刷的。"必掉"的本意是<b>它能掉的必掉</b>, 不是"它有的都掉"。
+     * <p>
+     * 提到 1.0 而不是 2.0: 原版 {@code Mob#dropCustomDeathLoot} 里"几率 &gt; 1"是另一条分支,
+     * 掉出来的装备<b>不磨损</b>。那已经超出"必掉"了, 属于额外的白送。1.0 保留原版那套随机耐久。
      */
     private static void forceEquipmentDrops(Mob mob) {
-        for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 2.0F);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (mob.getItemBySlot(slot).isEmpty()) continue;
+            // getEquipmentDropChance 本来是 protected, 靠 access widener 开出来的
+            if (mob.getEquipmentDropChance(slot) <= 0.0F) continue; // 明写着不掉的, 尊重它
+            mob.setDropChance(slot, 1.0F);
+        }
     }
 
     /**

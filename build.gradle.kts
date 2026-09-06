@@ -26,6 +26,9 @@ repositories {
 }
 
 loom {
+    // /god drop 要读 Mob#getEquipmentDropChance(protected), 见那个文件里的说明
+    accessWidenerPath = file("src/main/resources/portablestorage.accesswidener")
+
     runs {
         // 刻意**不**用 run/client、run/server: 那是 1.20.1-forge 分支的开发世界, 而 run/ 是
         // 各分支共用的(不进 git)。同一个目录被两个 MC 版本轮流开, 世界会被高版本单向升级,

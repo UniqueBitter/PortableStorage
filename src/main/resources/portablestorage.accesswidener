@@ -1,0 +1,8 @@
+accessWidener	v2	named
+
+# Mob#getEquipmentDropChance 是 protected, 而 /god drop 要先读它才能判断"这个装备位本来掉不掉"
+# —— 几率为 0 的槽位(地图作者明写着不掉的成套装备/任务道具)必须原样放过。
+#
+# 备选方案是 mob.addAdditionalSaveData() 把整只怪序列化出来读 ArmorDropChances, 但那会把脑子、
+# 属性、全套装备 NBT 都写一遍, 而这是每次击杀都要走的路径(范围击杀时一 tick 能杀几十只)。
+accessible	method	net/minecraft/world/entity/Mob	getEquipmentDropChance	(Lnet/minecraft/world/entity/EquipmentSlot;)F
