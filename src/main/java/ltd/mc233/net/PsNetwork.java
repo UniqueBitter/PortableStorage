@@ -35,7 +35,6 @@ public final class PsNetwork {
     // ===== 服务端 → 客户端 =====
     public static final ResourceLocation PAGE_RESULT = id("page_result");
     public static final ResourceLocation MAGNET_MODE = id("magnet_mode");
-    public static final ResourceLocation GOD_STATE = id("god_state");
 
     private static ResourceLocation id(String path) {
         return new ResourceLocation(PortableStorage.MODID, path);
@@ -103,9 +102,4 @@ public final class PsNetwork {
         ServerPlayNetworking.send(player, MAGNET_MODE, buf);
     }
 
-    public static void toPlayer(ServerPlayer player, GodStateMsg msg) {
-        FriendlyByteBuf buf = PacketByteBufs.create();
-        GodStateMsg.encode(msg, buf);
-        ServerPlayNetworking.send(player, GOD_STATE, buf);
-    }
 }

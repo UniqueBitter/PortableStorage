@@ -18,7 +18,6 @@ import ltd.mc233.core.StorageService;
 import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.PsNetwork;
 import ltd.mc233.server.GodHandler;
-import ltd.mc233.server.GodState;
 import ltd.mc233.server.MagnetHandler;
 import ltd.mc233.server.PsCommands;
 import ltd.mc233.server.RestockHandler;
@@ -60,8 +59,6 @@ public final class PortableStorage implements ModInitializer {
         });
         // 这两处都按 UUID 记着每个玩家的运行时状态(补货的背包快照、界面的搜索词/翻页位置),
         // 不随存档走。公服上人来人往, 下线不清就是纯增长, 所以在这里一并丢掉。
-        // 上线时补一份 /god 状态, 否则左下角的提示要等下次改开关才出现
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> GodState.sync(handler.player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             RestockHandler.forget(handler.player.getUUID());
             StorageService.forget(handler.player.getUUID());

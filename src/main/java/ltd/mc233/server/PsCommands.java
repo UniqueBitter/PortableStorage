@@ -79,7 +79,7 @@ public final class PsCommands {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
             PlayerStorage s = StorageService.storage(p);
             s.setAllGod(!s.anyGod()); // 只要有一项开着, 这一下就是"全关"
-            return afterGodChange(ctx.getSource(), p);
+            return afterGodChange(ctx.getSource(), p, null);
         });
         for (GodMode m : GodMode.values()) {
             var sub = Commands.literal(m.literal)
@@ -121,7 +121,7 @@ public final class PsCommands {
 
         DAMAGE("damage", PlayerStorage.GOD_DAMAGE, "免伤"),
         KILL("kill", PlayerStorage.GOD_KILL, "攻击必杀"),
-        LUCK("luck", PlayerStorage.GOD_LUCK, "幸运"),
+        LUCK("luck", PlayerStorage.GOD_LUCK, "幸运拉满"),
         AURA("aura", PlayerStorage.GOD_AURA, "范围击杀"),
         FOOD("food", PlayerStorage.GOD_FOOD, "常驻饱食"),
         CLEAN("clean", PlayerStorage.GOD_CLEAN, "自动清负面");
@@ -142,7 +142,7 @@ public final class PsCommands {
         ServerPlayer p = src.getPlayerOrException();
         PlayerStorage s = StorageService.storage(p);
         s.setGod(mode.id, on == null ? !s.god(mode.id) : on);
-        return afterGodChange(src, p);
+        return afterGodChange(src, p, mode);
     }
 
     /** 设范围击杀的半径, 并顺手开启。 */
@@ -151,24 +151,45 @@ public final class PsCommands {
         PlayerStorage s = StorageService.storage(p);
         s.setAuraRadius(radius);
         s.setGod(PlayerStorage.GOD_AURA, true);
-        return afterGodChange(src, p);
+        return afterGodChange(src, p, GodMode.AURA);
     }
 
-    /** 改完落盘, 推一份状态给左下角的提示, 再把六项状态整个报一遍(只报改动的那条看不清全局)。 */
-    private static int afterGodChange(CommandSourceStack src, ServerPlayer p) {
+    /**
+     * 改完落盘, 回一句话。
+     * <p>
+     * 先说改的是哪一项, 后面再挂一串"现在还开着什么" —— 六项各自独立之后, 只报改动的那条很容易
+     * 忘了别的还开着(免伤和范围击杀尤其要命)。
+     *
+     * @param changed 这次动的是哪一项; null = 无参 /god 那种六项一起动
+     */
+    private static int afterGodChange(CommandSourceStack src, ServerPlayer p, GodMode changed) {
         StorageService.data(p).setDirty();
-        GodState.sync(p);
         PlayerStorage s = StorageService.storage(p);
-        // 免伤是唯一"关掉的瞬间就可能没命"的一项, 所以状态里把它排在最前(见 GodMode 的声明顺序)
-        StringBuilder sb = new StringBuilder("/god ");
-        for (GodMode m : GodMode.values()) {
-            sb.append(m.label).append(s.god(m.id) ? " 开" : " 关");
-            // 范围击杀单看开关不够, 半径才是它实际的威力
-            if (m == GodMode.AURA && s.godAura()) sb.append('(').append(s.auraRadius()).append(" 格)");
-            sb.append("  ");
+
+        StringBuilder sb = new StringBuilder();
+        if (changed == null) {
+            sb.append(s.anyGod() ? "/god 六项全开" : "/god 六项全关");
+        } else {
+            sb.append(changed.label).append(s.god(changed.id) ? ": 开" : ": 关");
+            if (changed == GodMode.AURA && s.godAura()) sb.append(" (半径 ").append(s.auraRadius()).append(" 格)");
         }
-        msg(src, sb.toString().trim(), s.anyGod() ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+
+        String on = onList(s);
+        sb.append("  |  ").append(on.isEmpty() ? "当前没有开着的项" : "开着: " + on);
+        msg(src, sb.toString(), s.anyGod() ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;
+    }
+
+    /** 当前开着的项, 逗号分隔; 一项都没开则返回空串。 */
+    private static String onList(PlayerStorage s) {
+        StringBuilder sb = new StringBuilder();
+        for (GodMode m : GodMode.values()) {
+            if (!s.god(m.id)) continue;
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(m.label);
+            if (m == GodMode.AURA) sb.append(' ').append(s.auraRadius()).append(" 格");
+        }
+        return sb.toString();
     }
 
     /**

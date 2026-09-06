@@ -15,11 +15,8 @@ import net.minecraft.world.phys.HitResult;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 
-import ltd.mc233.client.GodHud;
 import ltd.mc233.client.PortableStorageScreen;
 import ltd.mc233.client.PsClientNetwork;
 import ltd.mc233.net.PickFromStorageMsg;
@@ -52,11 +49,6 @@ public final class PortableStorageClient implements ClientModInitializer {
         PsClientNetwork.registerReceivers();
 
         ClientTickEvents.END_CLIENT_TICK.register(PortableStorageClient::onClientTick);
-
-        // /god 状态提示画在左下角
-        HudRenderCallback.EVENT.register((g, tickDelta) -> GodHud.render(g));
-        // 退出世界要清掉, 否则换一个存档进去还挂着上一局的提示
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> GodHud.clear());
     }
 
     /**

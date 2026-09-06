@@ -70,8 +70,7 @@ ltd/mc233/
     MagnetHandler         磁铁
     RestockHandler        锁定格自动补货
     GodHandler            /god 那六项的实现(免伤/必杀走伤害事件, 幸运/范围击杀/饱食/清负面走 tick)
-    GodState              把 /god 状态推给客户端(左下角提示)
-  client/                 界面、按钮、客户端收发包、左下角的 /god 状态提示(GodHud)
+  client/                 界面、按钮、客户端收发包
 ```
 
 ## 必须知道的几件事
@@ -136,7 +135,7 @@ Fabric 的 `ServerLivingEntityEvents.ALLOW_DAMAGE` 只能允许/取消, **改不
 - **用 transient(不入存档)。** 每 tick 由 `syncLuck` 自愈, 重连自动挂回; 卸载 mod 也不会在
   玩家存档里留下一个摘不掉的幸运。
 
-代价: 地图自己那套幸运**显示**不会跟着动(它读自己的记分板), 所以左下角那条提示是唯一的反馈。
+代价: 地图自己那套幸运**显示**不会跟着动(它读自己的记分板), 所以指令回的那句话是唯一的反馈。
 
 并集的键直接用了数据层的 `StackKey`(物品 + NBT), 所以附魔不同的两把剑算两种。
 
