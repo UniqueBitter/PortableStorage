@@ -155,10 +155,7 @@ public final class PsCommands {
     }
 
     /**
-     * 改完落盘, 回一句话。
-     * <p>
-     * 先说改的是哪一项, 后面再挂一串"现在还开着什么" —— 六项各自独立之后, 只报改动的那条很容易
-     * 忘了别的还开着(免伤和范围击杀尤其要命)。
+     * 改完落盘, 回一句话 —— 只说改的是哪一项, 不复述其余五项。
      *
      * @param changed 这次动的是哪一项; null = 无参 /god 那种六项一起动
      */
@@ -166,30 +163,14 @@ public final class PsCommands {
         StorageService.data(p).setDirty();
         PlayerStorage s = StorageService.storage(p);
 
-        StringBuilder sb = new StringBuilder();
-        if (changed == null) {
-            sb.append(s.anyGod() ? "/god 六项全开" : "/god 六项全关");
-        } else {
-            sb.append(changed.label).append(s.god(changed.id) ? ": 开" : ": 关");
-            if (changed == GodMode.AURA && s.godAura()) sb.append(" (半径 ").append(s.auraRadius()).append(" 格)");
-        }
+        boolean on = changed == null ? s.anyGod() : s.god(changed.id);
+        String what = changed == null ? "/god" : changed.label;
+        String text = what + (on ? " 开" : " 关");
+        // 范围击杀单看开关不够, 半径才是它实际的威力
+        if (changed == GodMode.AURA && on) text += " " + s.auraRadius() + " 格";
 
-        String on = onList(s);
-        sb.append("  |  ").append(on.isEmpty() ? "当前没有开着的项" : "开着: " + on);
-        msg(src, sb.toString(), s.anyGod() ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        msg(src, text, on ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;
-    }
-
-    /** 当前开着的项, 逗号分隔; 一项都没开则返回空串。 */
-    private static String onList(PlayerStorage s) {
-        StringBuilder sb = new StringBuilder();
-        for (GodMode m : GodMode.values()) {
-            if (!s.god(m.id)) continue;
-            if (sb.length() > 0) sb.append(", ");
-            sb.append(m.label);
-            if (m == GodMode.AURA) sb.append(' ').append(s.auraRadius()).append(" 格");
-        }
-        return sb.toString();
     }
 
     /**
@@ -204,7 +185,7 @@ public final class PsCommands {
         a.mayfly = !a.mayfly;
         if (!a.mayfly) a.flying = false;
         p.onUpdateAbilities();
-        msg(ctx.getSource(), "飞行: " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.RED);
+        msg(ctx.getSource(), "飞行 " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;
     }
 
