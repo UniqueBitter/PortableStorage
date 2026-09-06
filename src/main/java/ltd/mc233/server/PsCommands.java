@@ -121,7 +121,7 @@ public final class PsCommands {
 
         DAMAGE("damage", PlayerStorage.GOD_DAMAGE, "免伤"),
         KILL("kill", PlayerStorage.GOD_KILL, "攻击必杀"),
-        DROP("drop", PlayerStorage.GOD_DROP, "必掉"),
+        LUCK("luck", PlayerStorage.GOD_LUCK, "幸运"),
         AURA("aura", PlayerStorage.GOD_AURA, "范围击杀"),
         FOOD("food", PlayerStorage.GOD_FOOD, "常驻饱食"),
         CLEAN("clean", PlayerStorage.GOD_CLEAN, "自动清负面");
@@ -154,9 +154,10 @@ public final class PsCommands {
         return afterGodChange(src, p);
     }
 
-    /** 改完落盘, 再把六项状态整个报一遍 —— 拆成六项之后, 只报改动的那一条容易看不清全局。 */
+    /** 改完落盘, 推一份状态给左下角的提示, 再把六项状态整个报一遍(只报改动的那条看不清全局)。 */
     private static int afterGodChange(CommandSourceStack src, ServerPlayer p) {
         StorageService.data(p).setDirty();
+        GodState.sync(p);
         PlayerStorage s = StorageService.storage(p);
         // 免伤是唯一"关掉的瞬间就可能没命"的一项, 所以状态里把它排在最前(见 GodMode 的声明顺序)
         StringBuilder sb = new StringBuilder("/god ");

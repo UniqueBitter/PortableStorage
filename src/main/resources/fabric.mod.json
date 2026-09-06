@@ -9,7 +9,6 @@
   ],
   "license": "${modLicense}",
   "environment": "*",
-  "accessWidener": "portablestorage.accesswidener",
   "entrypoints": {
     "main": [
       "ltd.mc233.PortableStorage"

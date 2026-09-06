@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 
 import ltd.mc233.net.LockSlotMsg;
+import ltd.mc233.net.GodStateMsg;
 import ltd.mc233.net.MagnetModeMsg;
 import ltd.mc233.net.PageResultMsg;
 import ltd.mc233.net.PickFromStorageMsg;
@@ -34,6 +35,10 @@ public final class PsClientNetwork {
         ClientPlayNetworking.registerGlobalReceiver(PsNetwork.MAGNET_MODE, (client, handler, buf, sender) -> {
             MagnetModeMsg msg = MagnetModeMsg.decode(buf);
             client.execute(() -> ClientPageState.onMagnetMode(msg.mode()));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(PsNetwork.GOD_STATE, (client, handler, buf, sender) -> {
+            GodStateMsg msg = GodStateMsg.decode(buf);
+            client.execute(() -> GodHud.accept(msg));
         });
     }
 

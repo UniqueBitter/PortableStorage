@@ -40,6 +40,13 @@ public final class PsConfig {
      * 写在配置里而不是钉死在代码里, 是因为改名字不该要重新编译一次 mod。
      */
     private static String ownerName = "Unique_Bitter";
+    /**
+     * /god luck 给的幸运加成。
+     * <p>
+     * 是<b>叠加</b>在你原有幸运之上的, 不是把总值设成这个数。15 对应原版的 Luck XV ——
+     * 冒险地图里那套幸运系统通常也就封顶在这个量级, 所以默认再送一整条。
+     */
+    private static int luckBonus = 15;
 
     /**
      * 读配置。文件不存在就按默认值现写一份出来。
@@ -56,6 +63,7 @@ public final class PsConfig {
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
                     if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
                     if (o.has("ownerName")) ownerName = o.get("ownerName").getAsString();
+                    if (o.has("luckBonus")) luckBonus = clamp(o.get("luckBonus").getAsInt(), 0, 1024);
                 }
             }
         } catch (Exception e) {
@@ -71,6 +79,7 @@ public final class PsConfig {
             o.addProperty("autoRestock", autoRestock);
             o.addProperty("autoFocusSearch", autoFocusSearch);
             o.addProperty("ownerName", ownerName);
+            o.addProperty("luckBonus", luckBonus);
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, GSON.toJson(o), StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -98,6 +107,10 @@ public final class PsConfig {
 
     public static String ownerName() {
         return ownerName;
+    }
+
+    public static int luckBonus() {
+        return luckBonus;
     }
 
     /** 界面里切换后立刻写回文件, 重启仍记住。 */

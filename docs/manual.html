@@ -1070,8 +1070,8 @@ footer {
               <td class="d"><strong>攻击必杀。</strong>你打到的任何生物必死。走的是原版死亡流程，所以掉落、经验、抢夺附魔、击杀统计全都正常。</td>
             </tr>
             <tr>
-              <td class="k"><code class="cmd">/god drop</code></td>
-              <td class="d"><strong>必掉。</strong>你杀死的生物爆出它<strong>能</strong>掉的一切。详见下面一小节。</td>
+              <td class="k"><code class="cmd">/god luck</code></td>
+              <td class="d"><strong>幸运拉满。</strong>给你的幸运属性挂一个加成（默认 +15）。详见下面一小节。</td>
             </tr>
             <tr>
               <td class="k"><code class="cmd">/god aura</code> <span style="color:var(--faint)">[半径]</span></td>
@@ -1090,72 +1090,43 @@ footer {
       </div>
       <ul>
         <li>六个子命令都可以带 <code>on</code> / <code>off</code>；不带就是<strong>切换那一项</strong>。</li>
+        <li>开着的项会显示在<strong>屏幕左下角</strong>，一项一行；全关就不显示。按 <kbd>F1</kbd> 或打开聊天框时让位。</li>
         <li><code class="cmd">/god</code> 不带参数 = <strong>六项全关则全开，否则全关</strong>。</li>
         <li>每次执行都把六项状态整个报一遍，不只报改动的那一条；范围击杀开着时还会带上当前半径。</li>
         <li>六项各自随存档记住，死亡、换维度、重连都不会丢。</li>
       </ul>
 
-      <h3>必掉到底掉多少</h3>
+      <h3>幸运拉满做了什么</h3>
       <p>
-        口径是<strong>「它<em>能</em>掉的必掉」，不是「它身上有的都掉」</strong>。
-        <code class="cmd">/god drop</code> 分两步做：
+        原版的战利品表读的是玩家的 <strong>幸运属性</strong>（<code>generic.luck</code>）——
+        杀怪掉落和开箱都吃它。所以这一项不改任何掉落规则，只把这个数字顶上去。
       </p>
       <div class="ledger">
-        <div><span>掉落几率本来 &gt; 0 的装备位</span><span>提到 100%</span></div>
-        <div><span>掉落几率本来是 0 的装备位</span><span>不碰</span></div>
-        <div><span>原版按几率掉一轮</span><span>照常</span></div>
-        <div><span>之后反复滚<strong>自定义</strong>战利品表，每种补一份</span><span>最多 128 次</span></div>
-        <div><span>用原版默认表的怪</span><span>不碰</span></div>
-        <div class="sum"><span>连着没滚出新种类就收手</span><span>32 次</span></div>
+        <div><span>在你原有幸运之上叠加</span><span>+15</span></div>
+        <div><span>关掉</span><span>自动回到原值</span></div>
+        <div><span>写进存档吗</span><span>不写</span></div>
+        <div class="sum"><span>配置项</span><span>luckBonus</span></div>
       </div>
+      <p>
+        是<strong>叠加</strong>不是覆盖，所以「关掉恢复原样」是免费的 —— 摘掉那个加成就行，
+        不需要记住你之前是多少。重连之后会自动挂回来；哪天不装这个 mod 了，存档里也不会留下
+        一个摘不掉的幸运。
+      </p>
 
       <div class="note hard">
-        <span class="lbl">只补「地图自己定义的」掉落</span>
+        <span class="lbl">冒险地图自己的幸运显示不会变</span>
         <p>
-          冒险地图里的怪多半是<strong>换皮的原版生物</strong>，真正的掉落写在地图自己那套战利品表里
-          （<code>DeathLootTable</code> 指过去）。这类怪才会被补齐。
+          很多冒险地图有自己一套幸运系统（记分板算出等级，再挂一个幸运效果）。
+          这里改的是<strong>真正参与掉落计算的那个属性</strong>，不是地图的记分板 ——
+          因为那套东西常常每隔几 tick 就整个重算一遍，写进去会被立刻抹掉。
         </p>
-        <p>
-          <strong>用原版默认表的怪一律不碰</strong> —— 否则每只换皮僵尸都会按原版表喷一地腐肉、
-          铁锭、胡萝卜、土豆。
-        </p>
-      </div>
-
-      <div class="note">
-        <span class="lbl">是「每种一份」，不是「掉一堆」</span>
-        <p>
-          滚 128 次是为了<strong>把稀有档滚出来</strong>，不是为了把 128 次的收获叠起来。
-          每种物品只补一份（数量取滚到过的最大那次）。
-        </p>
-        <p>否则杀一只怪能掉出几十组东西 —— 那不是「必掉」，是刷物品。</p>
-      </div>
-
-      <div class="note">
-        <span class="lbl">地图作者不想给的东西，这个开关不会给</span>
-        <p>
-          RPG 地图里给 NPC 穿的成套装备、任务用的道具，作者常常写成
-          <code>ArmorDropChances:[0f,0f,0f,0f]</code> —— 明说了「不掉」。
-          这些槽位<strong>原样放过</strong>，不会被拉成可刷的。
-        </p>
-        <p>战利品表里没有的东西，同样不会凭空造出来。</p>
-      </div>
-
-      <div class="note hard">
-        <span class="lbl">极稀有掉落不是 100%</span>
-        <p>
-          战利品表的条件是<strong>随机判定</strong>的，没有哪个公开入口能「把所有可能产物一次列出来」。
-          所以这里的做法是反复滚同一张表、把出现过的种类并起来。
-        </p>
-        <p>
-          普通怪一两种掉落，滚 32 次就停了。凋灵骷髅头那种 <strong>2.5%</strong> 的稀有掉落，
-          128 次能把命中率顶到 <strong>约 96%</strong> —— 是「几乎必出」，不是「必出」。
-        </p>
+        <p>所以地图界面里的幸运等级不会跟着动。<strong>以左下角的提示为准。</strong></p>
       </div>
 
       <div class="note">
         <span class="lbl">范围击杀不会误伤</span>
         <p>只杀三类：原版认定的敌对生物、<strong>正在攻击你</strong>的生物、被你惹毛的中立生物（僵尸猪灵、末影人等）。</p>
-        <p>村民、动物、驯服的宠物、铁傀儡、其他玩家三条都不沾。击杀算在你头上，所以经验、抢夺附魔、击杀任务统计都正常，配合<code class="cmd">/god drop</code> 掉落照样是必掉的。</p>
+        <p>村民、动物、驯服的宠物、铁傀儡、其他玩家三条都不沾。击杀算在你头上，所以掉落、经验、抢夺附魔、击杀任务统计都正常，<code class="cmd">/god luck</code> 的加成也照样吃得到。</p>
       </div>
 
       <h3>另外两条</h3>
@@ -1205,6 +1176,7 @@ footer {
             <tr><td class="k"><code>magnetRadius</code></td><td class="k">32</td><td class="k">1 – 128</td><td class="k">服务端</td><td class="d">磁铁吸取半径，单位格。联机时以服务端那份为准。</td></tr>
             <tr><td class="k"><code>autoRestock</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="k">服务端</td><td class="d">自动补货总开关。关掉之后每玩家的界面开关也失效。</td></tr>
             <tr><td class="k"><code>autoFocusSearch</code></td><td class="k">true</td><td class="k">开 / 关</td><td class="k">客户端</td><td class="d">开界面时自动聚焦搜索框，可以立即打字。界面里点第 4 个按钮也能切，切完立刻写回文件。</td></tr>
+            <tr><td class="k"><code>luckBonus</code></td><td class="k">15</td><td class="k">0 – 1024</td><td class="k">服务端</td><td class="d"><code class="cmd">/god luck</code> 给的幸运加成，叠加在你原有幸运之上。</td></tr>
             <tr><td class="k"><code>ownerName</code></td><td class="k">Unique_Bitter</td><td class="k">玩家名</td><td class="k">服务端</td><td class="d">唯一能用<a href="#cmd-owner">服主专用指令</a>的人，大小写不敏感。</td></tr>
           </tbody>
         </table>

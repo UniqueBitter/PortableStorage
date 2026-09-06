@@ -35,7 +35,7 @@ public final class PlayerStorage {
     public static final int GOD_KILL = 1;
     public static final int GOD_FOOD = 2;
     public static final int GOD_CLEAN = 3;
-    public static final int GOD_DROP = 4;
+    public static final int GOD_LUCK = 4;
     public static final int GOD_AURA = 5;
 
     // 按"物品种类"索引, 存入时靠它 O(1) 找到已有行合并
@@ -73,7 +73,7 @@ public final class PlayerStorage {
     private boolean godKill; // 攻击必杀
     private boolean godFood; // 常驻饱食
     private boolean godClean; // 自动清负面效果
-    private boolean godDrop; // 必掉: 杀死的生物爆出它能掉的一切
+    private boolean godLuck; // 幸运拉满
     private boolean godAura; // 范围击杀(原 /aura)
     /**
      * 范围击杀的半径(格)。和开关分开存, 所以关掉再开还是上次那个半径, 不会被重置回默认值。
@@ -279,8 +279,8 @@ public final class PlayerStorage {
         return godClean;
     }
 
-    public boolean godDrop() {
-        return godDrop;
+    public boolean godLuck() {
+        return godLuck;
     }
 
     public boolean godAura() {
@@ -301,7 +301,7 @@ public final class PlayerStorage {
             case GOD_KILL -> godKill;
             case GOD_FOOD -> godFood;
             case GOD_CLEAN -> godClean;
-            case GOD_DROP -> godDrop;
+            case GOD_LUCK -> godLuck;
             case GOD_AURA -> godAura;
             default -> godDamage;
         };
@@ -312,14 +312,14 @@ public final class PlayerStorage {
             case GOD_KILL -> godKill = on;
             case GOD_FOOD -> godFood = on;
             case GOD_CLEAN -> godClean = on;
-            case GOD_DROP -> godDrop = on;
+            case GOD_LUCK -> godLuck = on;
             case GOD_AURA -> godAura = on;
             default -> godDamage = on;
         }
     }
 
     public boolean anyGod() {
-        return godDamage || godKill || godFood || godClean || godDrop || godAura;
+        return godDamage || godKill || godFood || godClean || godLuck || godAura;
     }
 
     /** 六项一起设。用于 /god 无参那一下: 全关则全开, 否则全关。 */
@@ -328,7 +328,7 @@ public final class PlayerStorage {
         godKill = on;
         godFood = on;
         godClean = on;
-        godDrop = on;
+        godLuck = on;
         godAura = on;
     }
 
@@ -349,7 +349,7 @@ public final class PlayerStorage {
         tag.putBoolean("GodKill", godKill);
         tag.putBoolean("GodFood", godFood);
         tag.putBoolean("GodClean", godClean);
-        tag.putBoolean("GodDrop", godDrop);
+        tag.putBoolean("GodLuck", godLuck);
         tag.putBoolean("GodAura", godAura);
         tag.putInt("AuraRadius", auraRadius);
 
@@ -385,7 +385,7 @@ public final class PlayerStorage {
         s.godKill = tag.contains("GodKill") ? tag.getBoolean("GodKill") : legacyGod;
         s.godFood = tag.contains("GodFood") ? tag.getBoolean("GodFood") : legacyGod;
         s.godClean = tag.contains("GodClean") ? tag.getBoolean("GodClean") : legacyGod;
-        s.godDrop = tag.getBoolean("GodDrop"); // 老存档里没有这一项, 默认关
+        s.godLuck = tag.getBoolean("GodLuck"); // 老存档里没有这一项, 默认关
         // 1.20.1-forge 的 /aura 是独立指令: 老存档里开关叫 AuraOn, 且更早的版本用"半径>0 即开着"
         int savedRadius = tag.getInt("AuraRadius");
         s.godAura = tag.contains("GodAura") ? tag.getBoolean("GodAura")
