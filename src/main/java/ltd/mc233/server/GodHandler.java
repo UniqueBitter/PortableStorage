@@ -137,18 +137,25 @@ public final class GodHandler {
     }
 
     /**
-     * 反复滚这只生物的战利品表, 把出现过的每种物品(按最多的那次的数量)都掉出来。
+     * 反复滚这只生物的战利品表, 把出现过的<b>每种</b>物品各掉一份(数量取滚到过的最多那次)。
      * <p>
-     * 用的参数和原版 {@code LivingEntity#dropFromLootTable} 那套一致, 所以带 looting 的条目、
-     * 只对玩家击杀生效的条目都会照常判定。
+     * 只对<b>挂了自定义战利品表</b>的生物生效 —— 也就是地图用 {@code DeathLootTable} 指到自己那套
+     * (如 {@code att2:entities/boss/...})的怪。用原版默认表的一律不碰: 那种表里全是腐肉、铁锭、
+     * 胡萝卜、土豆之类, 把它们凑齐了掉出来既没意义, 又会把地面刷满。
+     * <p>
+     * 是"每种一份"而不是"把 N 次的结果全给": 后者杀一只怪能掉出几十组东西, 那不是"必掉", 是刷物品。
+     * <p>
+     * 用的参数和原版 {@code LivingEntity#dropFromLootTable} 那套一致(含 luck), 所以按抽取次数
+     * 放大的条目、只对玩家击杀生效的条目都会照常判定。
      */
     private static void dropEverything(ServerPlayer killer, LivingEntity victim, DamageSource source) {
         if (!(victim.level() instanceof ServerLevel level)) return;
+        if (!(victim instanceof Mob mob)) return; // 只有 Mob 认 DeathLootTable
         MinecraftServer server = level.getServer();
-        ResourceLocation tableId = victim.getLootTable();
-        if (tableId == null) return;
+        ResourceLocation tableId = mob.getLootTable();
+        if (tableId == null || tableId.equals(mob.getDefaultLootTable())) return; // 原版默认表, 不碰
         LootTable table = server.getLootData().getLootTable(tableId);
-        if (table == LootTable.EMPTY) return; // 没有战利品表的生物(盔甲架之类)直接跳过
+        if (table == LootTable.EMPTY) return;
 
         LootParams params = new LootParams.Builder(level)
             .withParameter(LootContextParams.THIS_ENTITY, victim)

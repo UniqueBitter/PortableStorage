@@ -1104,8 +1104,30 @@ footer {
         <div><span>掉落几率本来 &gt; 0 的装备位</span><span>提到 100%</span></div>
         <div><span>掉落几率本来是 0 的装备位</span><span>不碰</span></div>
         <div><span>原版按几率掉一轮</span><span>照常</span></div>
-        <div><span>之后再反复滚同一张战利品表取并集</span><span>最多 128 次</span></div>
+        <div><span>之后反复滚<strong>自定义</strong>战利品表，每种补一份</span><span>最多 128 次</span></div>
+        <div><span>用原版默认表的怪</span><span>不碰</span></div>
         <div class="sum"><span>连着没滚出新种类就收手</span><span>32 次</span></div>
+      </div>
+
+      <div class="note hard">
+        <span class="lbl">只补「地图自己定义的」掉落</span>
+        <p>
+          冒险地图里的怪多半是<strong>换皮的原版生物</strong>，真正的掉落写在地图自己那套战利品表里
+          （<code>DeathLootTable</code> 指过去）。这类怪才会被补齐。
+        </p>
+        <p>
+          <strong>用原版默认表的怪一律不碰</strong> —— 否则每只换皮僵尸都会按原版表喷一地腐肉、
+          铁锭、胡萝卜、土豆。
+        </p>
+      </div>
+
+      <div class="note">
+        <span class="lbl">是「每种一份」，不是「掉一堆」</span>
+        <p>
+          滚 128 次是为了<strong>把稀有档滚出来</strong>，不是为了把 128 次的收获叠起来。
+          每种物品只补一份（数量取滚到过的最大那次）。
+        </p>
+        <p>否则杀一只怪能掉出几十组东西 —— 那不是「必掉」，是刷物品。</p>
       </div>
 
       <div class="note">
