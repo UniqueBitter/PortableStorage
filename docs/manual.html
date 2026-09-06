@@ -1056,7 +1056,7 @@ footer {
         </p>
       </div>
 
-      <h3><code class="cmd">/god</code> —— 四项各自独立</h3>
+      <h3><code class="cmd">/god</code> —— 六项各自独立</h3>
       <div class="tablewrap">
         <table>
           <thead><tr><th>指令</th><th>作用</th></tr></thead>
@@ -1070,6 +1070,14 @@ footer {
               <td class="d"><strong>攻击必杀。</strong>你打到的任何生物必死。走的是原版死亡流程，所以掉落、经验、抢夺附魔、击杀统计全都正常。</td>
             </tr>
             <tr>
+              <td class="k"><code class="cmd">/god drop</code></td>
+              <td class="d"><strong>必掉。</strong>你杀死的生物爆出它能掉的一切，身上的装备也必掉、而且是<strong>满耐久</strong>的。详见下面一小节。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/god aura</code> <span style="color:var(--faint)">[半径]</span></td>
+              <td class="d"><strong>范围击杀。</strong>敌对生物一进半径就死。带数字 = 设半径并开启，1–128 格，默认 10。半径随存档记住，关掉再开还是上次那个。</td>
+            </tr>
+            <tr>
               <td class="k"><code class="cmd">/god food</code></td>
               <td class="d"><strong>常驻饱食。</strong>饱食度和饱和度锁在满值。</td>
             </tr>
@@ -1081,11 +1089,42 @@ footer {
         </table>
       </div>
       <ul>
-        <li>四个子命令都可以带 <code>on</code> / <code>off</code>；不带就是<strong>切换那一项</strong>。</li>
-        <li><code class="cmd">/god</code> 不带参数 = <strong>四项全关则全开，否则全关</strong>。</li>
-        <li>每次执行都把四项状态整个报一遍，不只报改动的那一条。</li>
-        <li>四项各自随存档记住，死亡、换维度、重连都不会丢。</li>
+        <li>六个子命令都可以带 <code>on</code> / <code>off</code>；不带就是<strong>切换那一项</strong>。</li>
+        <li><code class="cmd">/god</code> 不带参数 = <strong>六项全关则全开，否则全关</strong>。</li>
+        <li>每次执行都把六项状态整个报一遍，不只报改动的那一条；范围击杀开着时还会带上当前半径。</li>
+        <li>六项各自随存档记住，死亡、换维度、重连都不会丢。</li>
       </ul>
+
+      <h3>必掉到底掉多少</h3>
+      <p><code class="cmd">/god drop</code> 分两步做：</p>
+      <div class="ledger">
+        <div><span>装备位掉落几率（原版 8.5%）</span><span>设成 200%</span></div>
+        <div><span>原版按自己的几率掉一轮</span><span>照常</span></div>
+        <div><span>之后再反复滚同一张战利品表取并集</span><span>最多 128 次</span></div>
+        <div class="sum"><span>连着没滚出新种类就收手</span><span>32 次</span></div>
+      </div>
+      <p>
+        装备几率给的是 <strong>200% 而不是 100%</strong>：原版里「几率大于 1」是一条特判分支，
+        走它掉出来的装备<strong>不会被随机磨损</strong>，是满耐久的原物。
+      </p>
+
+      <div class="note hard">
+        <span class="lbl">极稀有掉落不是 100%</span>
+        <p>
+          战利品表的条件是<strong>随机判定</strong>的，没有哪个公开入口能「把所有可能产物一次列出来」。
+          所以这里的做法是反复滚同一张表、把出现过的种类并起来。
+        </p>
+        <p>
+          普通怪一两种掉落，滚 32 次就停了。凋灵骷髅头那种 <strong>2.5%</strong> 的稀有掉落，
+          128 次能把命中率顶到 <strong>约 96%</strong> —— 是「几乎必出」，不是「必出」。
+        </p>
+      </div>
+
+      <div class="note">
+        <span class="lbl">范围击杀不会误伤</span>
+        <p>只杀三类：原版认定的敌对生物、<strong>正在攻击你</strong>的生物、被你惹毛的中立生物（僵尸猪灵、末影人等）。</p>
+        <p>村民、动物、驯服的宠物、铁傀儡、其他玩家三条都不沾。击杀算在你头上，所以经验、抢夺附魔、击杀任务统计都正常，配合<code class="cmd">/god drop</code> 掉落照样是必掉的。</p>
+      </div>
 
       <h3>另外两条</h3>
       <div class="tablewrap">
@@ -1172,6 +1211,16 @@ footer {
               <td class="k">磁铁半径</td>
               <td class="k">128 格</td>
               <td class="d">超出模拟距离的实体压根没加载，查了也是空。</td>
+            </tr>
+            <tr>
+              <td class="k">范围击杀半径</td>
+              <td class="k">128 格</td>
+              <td class="d">同上。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/setcount</code></td>
+              <td class="k">127</td>
+              <td class="d">物品栈在网络上把数量写成<strong>一个字节</strong>，再大客户端就显示错了。</td>
             </tr>
             <tr>
               <td class="k">仓库物品种类</td>

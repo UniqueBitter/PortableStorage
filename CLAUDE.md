@@ -68,7 +68,7 @@ ltd/mc233/
     PsCommands            /psreload(所有人) + /god /repair /setcount(仅 ownerName)
     MagnetHandler         磁铁
     RestockHandler        锁定格自动补货
-    GodHandler            /god 那四项的实现(免伤/必杀走伤害事件, 饱食/清负面走 tick)
+    GodHandler            /god 那六项的实现(免伤/必杀/必掉走伤害与死亡事件, 范围击杀/饱食/清负面走 tick)
   client/                 界面、按钮、客户端收发包
 ```
 
@@ -112,6 +112,23 @@ Fabric 的 `ServerLivingEntityEvents.ALLOW_DAMAGE` 只能允许/取消, **改不
 击杀归属、掉落、经验、抢夺附魔、任务统计因此全都正常。
 
 不在事件里"取消 + 另补一记致命伤"是因为那会在 `hurt()` 的调用栈里重入 `hurt()`, 还得自己防递归。
+
+### /god 的"必掉"是两半, 挂在两个不同的时机上
+1. **装备必掉**在 `ALLOW_DAMAGE` 里做: `mob.setDropChance(slot, 2.0F)`。必须赶在死亡之前设,
+   因为 `Mob#dropCustomDeathLoot` 读的就是这几个几率。
+   给 **2.0 而不是 1.0** 是有意的 —— 原版那里"几率 > 1"是一条特判分支, 走它掉出来的装备
+   **不会被随机磨损**, 也不要求"最近被玩家打过"。
+2. **补齐战利品表**在 `AFTER_DEATH` 里做。Fabric 把这个事件注入在 `die()` 里
+   `broadcastEntityEvent` 那一句, 排在 `dropAllDeathLoot` **之后**, 所以这时候原版该掉的已经落地,
+   这里补的是额外的。
+
+补齐的办法是**反复滚同一张表取并集**, 不是"一次把所有分支取出来" —— 战利品表的条件是随机判定的,
+没有公开入口能列举全部可能产物(那得去拆 `LootPool` 的私有结构, 还要自己处理 alternatives /
+函数 / 标签, 不值得)。连着 32 次没滚出新种类就收手, 最多 128 次。
+**后果是极稀有掉落不是 100%**: 2.5% 的凋灵骷髅头在 128 次里约 96% 会出。改这两个常量前先想清楚
+范围击杀正在批量杀怪时的开销。
+
+并集的键直接用了数据层的 `StackKey`(物品 + NBT), 所以附魔不同的两把剑算两种。
 
 ## Fabric 特有的几处
 

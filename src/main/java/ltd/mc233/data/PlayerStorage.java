@@ -30,11 +30,13 @@ public final class PlayerStorage {
 
     public record Tab(int id, String name) {}
 
-    /** /god 的四项模式编号, 指令与存档共用。 */
+    /** /god 的六项模式编号, 指令与存档共用。 */
     public static final int GOD_DAMAGE = 0;
     public static final int GOD_KILL = 1;
     public static final int GOD_FOOD = 2;
     public static final int GOD_CLEAN = 3;
+    public static final int GOD_DROP = 4;
+    public static final int GOD_AURA = 5;
 
     // 按"物品种类"索引, 存入时靠它 O(1) 找到已有行合并
     private final Map<StackKey, StorageEntry> byKey = new LinkedHashMap<>();
@@ -62,7 +64,7 @@ public final class PlayerStorage {
     private int magnetMode;
 
     /**
-     * /god 的四项, 各自独立开关。
+     * /god 的六项, 各自独立开关。
      * <p>
      * 1.20.1-forge 那边是一个 boolean 管四件事, 这里拆开 —— 常见的用法是"只想免伤, 不想一拳一个",
      * 合成一个开关就只能全要或全不要。
@@ -71,6 +73,13 @@ public final class PlayerStorage {
     private boolean godKill; // 攻击必杀
     private boolean godFood; // 常驻饱食
     private boolean godClean; // 自动清负面效果
+    private boolean godDrop; // 必掉: 杀死的生物爆出它能掉的一切
+    private boolean godAura; // 范围击杀(原 /aura)
+    /**
+     * 范围击杀的半径(格)。和开关分开存, 所以关掉再开还是上次那个半径, 不会被重置回默认值。
+     * 上限 128: 再大也没意义 —— 超出模拟距离的实体压根没加载, 查了也是空。
+     */
+    private int auraRadius = 10;
 
     // ===== 物品 =====
 
@@ -270,12 +279,30 @@ public final class PlayerStorage {
         return godClean;
     }
 
+    public boolean godDrop() {
+        return godDrop;
+    }
+
+    public boolean godAura() {
+        return godAura;
+    }
+
+    public int auraRadius() {
+        return auraRadius;
+    }
+
+    public void setAuraRadius(int radius) {
+        auraRadius = Math.max(1, Math.min(128, radius));
+    }
+
     /** @param mode 见 {@link #GOD_DAMAGE} 那四个常量 */
     public boolean god(int mode) {
         return switch (mode) {
             case GOD_KILL -> godKill;
             case GOD_FOOD -> godFood;
             case GOD_CLEAN -> godClean;
+            case GOD_DROP -> godDrop;
+            case GOD_AURA -> godAura;
             default -> godDamage;
         };
     }
@@ -285,20 +312,24 @@ public final class PlayerStorage {
             case GOD_KILL -> godKill = on;
             case GOD_FOOD -> godFood = on;
             case GOD_CLEAN -> godClean = on;
+            case GOD_DROP -> godDrop = on;
+            case GOD_AURA -> godAura = on;
             default -> godDamage = on;
         }
     }
 
     public boolean anyGod() {
-        return godDamage || godKill || godFood || godClean;
+        return godDamage || godKill || godFood || godClean || godDrop || godAura;
     }
 
-    /** 四项一起设。用于 /god 无参那一下: 全关则全开, 否则全关。 */
+    /** 六项一起设。用于 /god 无参那一下: 全关则全开, 否则全关。 */
     public void setAllGod(boolean on) {
         godDamage = on;
         godKill = on;
         godFood = on;
         godClean = on;
+        godDrop = on;
+        godAura = on;
     }
 
     // ===== 存档 =====
@@ -318,6 +349,9 @@ public final class PlayerStorage {
         tag.putBoolean("GodKill", godKill);
         tag.putBoolean("GodFood", godFood);
         tag.putBoolean("GodClean", godClean);
+        tag.putBoolean("GodDrop", godDrop);
+        tag.putBoolean("GodAura", godAura);
+        tag.putInt("AuraRadius", auraRadius);
 
         ListTag tabList = new ListTag();
         for (Tab t : tabs) {
@@ -351,6 +385,12 @@ public final class PlayerStorage {
         s.godKill = tag.contains("GodKill") ? tag.getBoolean("GodKill") : legacyGod;
         s.godFood = tag.contains("GodFood") ? tag.getBoolean("GodFood") : legacyGod;
         s.godClean = tag.contains("GodClean") ? tag.getBoolean("GodClean") : legacyGod;
+        s.godDrop = tag.getBoolean("GodDrop"); // 老存档里没有这一项, 默认关
+        // 1.20.1-forge 的 /aura 是独立指令: 老存档里开关叫 AuraOn, 且更早的版本用"半径>0 即开着"
+        int savedRadius = tag.getInt("AuraRadius");
+        s.godAura = tag.contains("GodAura") ? tag.getBoolean("GodAura")
+            : (tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0);
+        if (savedRadius > 0) s.setAuraRadius(savedRadius);
 
         ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);
         for (int i = 0; i < tabList.size(); i++) {

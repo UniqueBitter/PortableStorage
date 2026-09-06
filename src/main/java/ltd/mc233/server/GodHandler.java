@@ -1,55 +1,174 @@
 package ltd.mc233.server;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 
 import ltd.mc233.PortableStorage;
 import ltd.mc233.core.StorageService;
 import ltd.mc233.data.PlayerStorage;
+import ltd.mc233.data.StackKey;
 
 /**
- * /god 的四项: 免伤、攻击必杀、常驻饱食、自动清负面。四项各自独立开关。
+ * /god 的六项: 免伤、攻击必杀、必掉、范围击杀、常驻饱食、自动清负面。六项各自独立开关。
  * <p>
- * 前两项挂在伤害事件上, 后两项在 tick 里做。
+ * 免伤/必杀/必掉挂在伤害与死亡事件上, 范围击杀和后两项在 tick 里做。
  */
 public final class GodHandler {
 
     private GodHandler() {}
 
-    private static boolean loggedError = false;
+    /** 范围击杀每几 tick 扫一次。5 tick(0.25 秒)已经完全无感, 但比每 tick 扫省掉 80% 的范围查询。 */
+    private static final int AURA_SCAN_INTERVAL = 5;
 
-    /** 伤害相关的两项。注册一次, 之后一直生效(不开 god 的玩家走的是最开头那个 return true)。 */
+    /**
+     * "必掉"滚战利品表的两个上限。
+     * <p>
+     * 想要"爆出所有它能掉的东西", 但战利品表的条件是随机判定的, 没有"把所有分支都取出来"的公开入口
+     * (那得去拆 LootPool 的私有结构)。所以改成反复滚同一张表、把出现过的种类并起来:
+     * 连着 {@link #STABLE_ROLLS} 次没滚出新种类就收手, 最多滚 {@link #MAX_ROLLS} 次。
+     * <p>
+     * 普通怪一两种掉落, 32 次就停了; 凋灵骷髅头那种 2.5% 的稀有掉落靠 128 次把命中率顶到 96%。
+     */
+    private static final int MAX_ROLLS = 128;
+    private static final int STABLE_ROLLS = 32;
+
+    private static boolean loggedError = false;
+    private static boolean loggedLootError = false;
+
+    /** 伤害与死亡相关的三项。注册一次, 之后一直生效(没开 god 的玩家走的是最前面那几个 return)。 */
     public static void register() {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             // 免伤: 在 LivingEntity#hurt 的最开头整个取消, 坠落、火、饥饿、虚空全都拦得住
             if (entity instanceof ServerPlayer victim && StorageService.storage(victim).godDamage()) return false;
 
-            // 攻击必杀: 把目标的血压到一个必死的值, 再放这一下伤害正常走完。
-            //
-            // 为什么不是"把伤害改大" —— 这个事件只能允许/取消, 改不了数值。而如果在这里直接
-            // 取消并另外补一记致命伤, 就会在 hurt() 的调用栈里重入 hurt(), 还得自己防递归。
-            // 压血这种写法让原版的死亡流程原样跑完, 击杀归属、掉落、经验、抢夺附魔、任务统计全都正常。
-            //
-            // 0.001 这个值: 伤害要先过护甲和抗性。满附魔护甲(80%) × 抗性 III(60%) × 保护(80%)
-            // 叠下来也只能把 1 点基础伤害削到 0.016, 仍然够致死。
-            if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity
-                && StorageService.storage(attacker).godKill()) {
-                entity.setAbsorptionAmount(0);
-                entity.setHealth(0.001F);
+            if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity) {
+                PlayerStorage s = StorageService.storage(attacker);
+
+                // 攻击必杀: 把目标的血压到一个必死的值, 再放这一下伤害正常走完。
+                //
+                // 为什么不是"把伤害改大" —— 这个事件只能允许/取消, 改不了数值。而如果在这里直接
+                // 取消并另外补一记致命伤, 就会在 hurt() 的调用栈里重入 hurt(), 还得自己防递归。
+                // 压血这种写法让原版的死亡流程原样跑完, 击杀归属、掉落、经验、抢夺附魔、任务统计
+                // 全都正常。
+                //
+                // 0.001 这个值: 伤害要先过护甲和抗性。满附魔护甲(80%) × 抗性 III(60%) × 保护(80%)
+                // 叠下来也只能把 1 点基础伤害削到 0.016, 仍然够致死。
+                if (s.godKill()) {
+                    entity.setAbsorptionAmount(0);
+                    entity.setHealth(0.001F);
+                }
+
+                // 必掉的第一半: 装备必掉, 且掉的是满耐久的。
+                // 必须赶在死亡之前设 —— dropCustomDeathLoot 读的就是这几个几率。
+                if (s.godDrop() && entity instanceof Mob mob) forceEquipmentDrops(mob);
             }
             return true;
         });
+
+        // 必掉的第二半: 原版按自己的几率掉完之后, 再把"这张表还能掉出什么"补上。
+        // AFTER_DEATH injected 在 die() 里 broadcastEntityEvent 那一句, 排在 dropAllDeathLoot 之后,
+        // 所以这时候原版该掉的已经落地了, 这里补的是额外的。
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (!(source.getEntity() instanceof ServerPlayer killer)) return;
+            if (entity == killer) return;
+            if (!StorageService.storage(killer).godDrop()) return;
+            try {
+                dropEverything(killer, entity, source);
+            } catch (Throwable t) {
+                if (!loggedLootError) {
+                    loggedLootError = true;
+                    PortableStorage.LOG.error("/god drop 滚战利品表失败(已忽略, 不再重复报告)", t);
+                }
+            }
+        });
     }
 
-    /** 饱食与清负面。由服务端 tick 事件每 tick 调一次, 自己遍历在线玩家。 */
+    /**
+     * 把六个装备位的掉落几率设成 <b>2.0</b> 而不是 1.0。
+     * <p>
+     * 原版 {@code Mob#dropCustomDeathLoot} 里 {@code 几率 > 1} 是一个特判: 走这条分支时装备
+     * <b>不会被随机磨损</b>, 而且不要求"最近被玩家打过"。所以 2.0 比 1.0 更符合"必掉"的本意 ——
+     * 掉出来的是满耐久的原物。
+     */
+    private static void forceEquipmentDrops(Mob mob) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 2.0F);
+    }
+
+    /**
+     * 反复滚这只生物的战利品表, 把出现过的每种物品(按最多的那次的数量)都掉出来。
+     * <p>
+     * 用的参数和原版 {@code LivingEntity#dropFromLootTable} 那套一致, 所以带 looting 的条目、
+     * 只对玩家击杀生效的条目都会照常判定。
+     */
+    private static void dropEverything(ServerPlayer killer, LivingEntity victim, DamageSource source) {
+        if (!(victim.level() instanceof ServerLevel level)) return;
+        MinecraftServer server = level.getServer();
+        ResourceLocation tableId = victim.getLootTable();
+        if (tableId == null) return;
+        LootTable table = server.getLootData().getLootTable(tableId);
+        if (table == LootTable.EMPTY) return; // 没有战利品表的生物(盔甲架之类)直接跳过
+
+        LootParams params = new LootParams.Builder(level)
+            .withParameter(LootContextParams.THIS_ENTITY, victim)
+            .withParameter(LootContextParams.ORIGIN, victim.position())
+            .withParameter(LootContextParams.DAMAGE_SOURCE, source)
+            .withOptionalParameter(LootContextParams.KILLER_ENTITY, source.getEntity())
+            .withOptionalParameter(LootContextParams.DIRECT_KILLER_ENTITY, source.getDirectEntity())
+            .withParameter(LootContextParams.LAST_DAMAGE_PLAYER, killer)
+            .withLuck(killer.getLuck())
+            .create(LootContextParamSets.ENTITY);
+
+        // 用 StackKey 当键: 它就是"(物品, NBT)"这个身份, 附魔不同的两把剑因此算两种
+        Map<StackKey, ItemStack> best = new LinkedHashMap<>();
+        int sinceNew = 0;
+        for (int i = 0; i < MAX_ROLLS && sinceNew < STABLE_ROLLS; i++) {
+            boolean foundNew = false;
+            for (ItemStack st : table.getRandomItems(params)) {
+                if (st.isEmpty()) continue;
+                StackKey key = StackKey.of(st);
+                ItemStack cur = best.get(key);
+                if (cur == null) {
+                    best.put(key, st.copy());
+                    foundNew = true;
+                } else if (st.getCount() > cur.getCount()) {
+                    best.put(key, st.copy()); // 同一种取滚到过的最多的那次
+                }
+            }
+            sinceNew = foundNew ? 0 : sinceNew + 1;
+        }
+
+        for (ItemStack st : best.values()) {
+            ItemEntity ie = new ItemEntity(level, victim.getX(), victim.getY(0.5), victim.getZ(), st);
+            ie.setDefaultPickUpDelay();
+            level.addFreshEntity(ie);
+        }
+    }
+
+    /** 范围击杀、饱食、清负面。由服务端 tick 事件每 tick 调一次, 自己遍历在线玩家。 */
     public static void tick(MinecraftServer server) {
         try {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) doTick(player);
@@ -76,5 +195,50 @@ public final class GodHandler {
             }
             for (MobEffect e : bad) player.removeEffect(e); // 先收集再删, 免得边遍历边改
         }
+
+        if (s.godAura()) aura(player, s.auraRadius());
+    }
+
+    /**
+     * 范围击杀: 敌对生物一进半径就死。
+     * <p>
+     * 伤害来源刻意用 {@code playerAttack(玩家)} 而不是直接把血设成 0 —— 这样击杀算在玩家头上,
+     * 掉落、经验、抢夺附魔、以及各种"击杀 N 只"的任务统计才都正常(必掉那一项也是靠这个认人的)。
+     */
+    private static void aura(ServerPlayer player, int radius) {
+        if (!player.isAlive() || player.isSpectator()) return;
+        if (player.tickCount % AURA_SCAN_INTERVAL != 0) return;
+
+        List<LivingEntity> targets = player.level()
+            .getEntitiesOfClass(
+                LivingEntity.class,
+                player.getBoundingBox().inflate(radius),
+                e -> e.isAlive() && isHostileTo(e, player));
+        if (targets.isEmpty()) return;
+
+        double radiusSq = (double) radius * radius;
+        DamageSource source = player.damageSources().playerAttack(player);
+        for (LivingEntity mob : targets) {
+            // 上面查的是方盒, 这里再按球形裁一次, 免得对角线上够到 17 格外的怪
+            if (mob.distanceToSqr(player) > radiusSq) continue;
+            // 给足够大的伤害, 保证穿透护甲(最多减 80%)与抗性
+            mob.hurt(source, mob.getMaxHealth() * 100.0F + 1000.0F);
+        }
+    }
+
+    /**
+     * 判定"这东西该不该被范围击杀清掉"。三条, 命中任意一条即可:
+     * <ol>
+     * <li>原版认定的敌对生物({@link Enemy}) —— 僵尸骷髅那些;
+     * <li><b>正在攻击玩家的生物</b> —— 有些模组的敌对 NPC 直接继承 Mob, 并不实现 Enemy 接口,
+     * 光看第 1 条会整个漏掉。而中立的商人 NPC 不会把玩家设成攻击目标, 所以不会误杀;
+     * <li>被玩家惹毛的中立生物(僵尸猪灵、末影人等)。
+     * </ol>
+     * 村民、动物、驯服的宠物、铁傀儡、其他玩家三条都不沾, 天然安全。
+     */
+    private static boolean isHostileTo(LivingEntity entity, ServerPlayer player) {
+        if (entity instanceof Enemy) return true;
+        if (entity instanceof Mob mob && mob.getTarget() == player) return true;
+        return entity instanceof NeutralMob neutral && neutral.isAngryAt(player);
     }
 }

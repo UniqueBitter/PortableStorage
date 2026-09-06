@@ -26,8 +26,8 @@ import ltd.mc233.data.PlayerStorage;
  * <li><b>仓库维护</b>(/psreload): 谁都能用, 只重建自己仓库的搜索索引, 无副作用。</li>
  * <li><b>作弊后门</b>(/god /repair /setcount): <b>只有配置里那个人能用</b>, 见 {@link #isOwner}。</li>
  * </ul>
- * 1.20.1-forge 那边还有 /fly /aura /minespeed /vacuum 等等, 那些是给自用整合包配的,
- * 跟"随身仓库"本身没关系, 移植时砍掉了。
+ * 1.20.1-forge 那边还有 /fly /flyspeed /minespeed /vacuum 等等, 那些是给自用整合包配的,
+ * 跟"随身仓库"本身没关系, 移植时砍掉了。那边独立的 /aura 在这里并成了 /god aura。
  */
 public final class PsCommands {
 
@@ -73,7 +73,7 @@ public final class PsCommands {
     // ===== 作弊后门(仅 ownerName) =====
 
     private static void registerOwnerOnly(CommandDispatcher<CommandSourceStack> d) {
-        // /god —— 四项各自独立。无参 = 全关则全开, 否则全关。
+        // /god —— 六项各自独立。无参 = 全关则全开, 否则全关。
         var god = Commands.literal("god").requires(PsCommands::isOwner).executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
             PlayerStorage s = StorageService.storage(p);
@@ -81,11 +81,17 @@ public final class PsCommands {
             return afterGodChange(ctx.getSource(), p);
         });
         for (GodMode m : GodMode.values()) {
-            god = god.then(
-                Commands.literal(m.literal)
-                    .executes(ctx -> setGod(ctx.getSource(), m, null))
-                    .then(Commands.literal("on").executes(ctx -> setGod(ctx.getSource(), m, true)))
-                    .then(Commands.literal("off").executes(ctx -> setGod(ctx.getSource(), m, false))));
+            var sub = Commands.literal(m.literal)
+                .executes(ctx -> setGod(ctx.getSource(), m, null))
+                .then(Commands.literal("on").executes(ctx -> setGod(ctx.getSource(), m, true)))
+                .then(Commands.literal("off").executes(ctx -> setGod(ctx.getSource(), m, false)));
+            // 范围击杀多一个半径参数: 带数字 = 设半径并开启(和 1.20.1-forge 的 /aura 用法一致)
+            if (m == GodMode.AURA) {
+                sub = sub.then(
+                    Commands.argument("半径", IntegerArgumentType.integer(1, 128))
+                        .executes(ctx -> setAura(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "半径"))));
+            }
+            god = god.then(sub);
         }
         d.register(god);
 
@@ -104,11 +110,13 @@ public final class PsCommands {
                         .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
     }
 
-    /** /god 的四个子命令。 */
+    /** /god 的六个子命令。声明顺序就是状态行里的显示顺序。 */
     private enum GodMode {
 
         DAMAGE("damage", PlayerStorage.GOD_DAMAGE, "免伤"),
         KILL("kill", PlayerStorage.GOD_KILL, "攻击必杀"),
+        DROP("drop", PlayerStorage.GOD_DROP, "必掉"),
+        AURA("aura", PlayerStorage.GOD_AURA, "范围击杀"),
         FOOD("food", PlayerStorage.GOD_FOOD, "常驻饱食"),
         CLEAN("clean", PlayerStorage.GOD_CLEAN, "自动清负面");
 
@@ -131,14 +139,26 @@ public final class PsCommands {
         return afterGodChange(src, p);
     }
 
-    /** 改完落盘, 再把四项状态整个报一遍 —— 拆成四项之后, 只报改动的那一条容易看不清全局。 */
+    /** 设范围击杀的半径, 并顺手开启。 */
+    private static int setAura(CommandSourceStack src, int radius) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        PlayerStorage s = StorageService.storage(p);
+        s.setAuraRadius(radius);
+        s.setGod(PlayerStorage.GOD_AURA, true);
+        return afterGodChange(src, p);
+    }
+
+    /** 改完落盘, 再把六项状态整个报一遍 —— 拆成六项之后, 只报改动的那一条容易看不清全局。 */
     private static int afterGodChange(CommandSourceStack src, ServerPlayer p) {
         StorageService.data(p).setDirty();
         PlayerStorage s = StorageService.storage(p);
-        // 免伤是唯一"关掉的瞬间就可能没命"的一项, 所以状态里把它排在最前
+        // 免伤是唯一"关掉的瞬间就可能没命"的一项, 所以状态里把它排在最前(见 GodMode 的声明顺序)
         StringBuilder sb = new StringBuilder("/god ");
         for (GodMode m : GodMode.values()) {
-            sb.append(m.label).append(s.god(m.id) ? " 开" : " 关").append("  ");
+            sb.append(m.label).append(s.god(m.id) ? " 开" : " 关");
+            // 范围击杀单看开关不够, 半径才是它实际的威力
+            if (m == GodMode.AURA && s.godAura()) sb.append('(').append(s.auraRadius()).append(" 格)");
+            sb.append("  ");
         }
         msg(src, sb.toString().trim(), s.anyGod() ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;
