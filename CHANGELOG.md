@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-09-06 — 修复: 地图关了 sendCommandFeedback 时看不到任何提示
+
+### 修复
+- 指令的回话改成直接 `player.sendSystemMessage`, 不再走 `src.sendSuccess`。
+
+  后者受 `gamerule sendCommandFeedback` 管。冒险地图为了藏掉自己那一大堆命令方块的回显,
+  基本都会把这条规则关掉(ATT2 就是) —— 一关, `/god` `/repair` `/setcount` `/psreload`
+  的提示就全被吞了, 表现为"敲了指令没反应"。直接发系统消息不受那条规则影响。
+
+---
+
 ## 2026-09-06 — /god drop 换成 /god luck(幸运拉满)
 
 ### 变更

@@ -106,6 +106,11 @@ NBT 里是一个字节, 存不下大数。任何时候都别把总数塞回 Item
 Brigadier 拿这个谓词生成发给每个客户端的指令树, 所以对别人来说这三条连补全都不出现。
 控制台也用不了 —— 它没有玩家实体, 而这三条全作用在自己身上。
 
+### 指令的回话别用 `sendSuccess`
+`PsCommands.msg` 是直接 `player.sendSystemMessage`, **不走 `src.sendSuccess`**。
+后者受 `gamerule sendCommandFeedback` 管, 而冒险地图为了藏掉自己那一大堆命令方块的回显基本
+都会把这条规则关掉(ATT2 就是) —— 一关, 所有提示全被吞, 表现为"敲了指令没反应"。踩过一次。
+
 ### /god 的"攻击必杀"是压血, 不是改伤害
 Fabric 的 `ServerLivingEntityEvents.ALLOW_DAMAGE` 只能允许/取消, **改不了伤害数值**
 (Forge 那边是钩 `LivingDamageEvent` 直接设 amount)。所以这里改成: 在放行这一下之前

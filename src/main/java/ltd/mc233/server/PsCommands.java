@@ -280,7 +280,19 @@ public final class PsCommands {
         return 1;
     }
 
+    /**
+     * 把一句话发给执行者。
+     * <p>
+     * <b>刻意不用 {@code src.sendSuccess}</b>: 那个受 {@code gamerule sendCommandFeedback} 管,
+     * 而冒险地图(ATT2 就是)为了藏掉自己那一大堆命令方块的回显, 基本都会把这条规则关掉 ——
+     * 一关, 这里所有的提示就全被吞了, 表现为"敲了指令没反应"。
+     * <p>
+     * 直接发系统消息不受那条规则影响。玩家自己把聊天设成"隐藏"是另一回事, 那是他自己的选择。
+     */
     private static void msg(CommandSourceStack src, String text, ChatFormatting color) {
-        src.sendSuccess(() -> Component.literal(text).withStyle(color), false);
+        Component c = Component.literal(text).withStyle(color);
+        ServerPlayer p = src.getPlayer();
+        if (p != null) p.sendSystemMessage(c);
+        else src.sendSuccess(() -> c, false); // 兜底: 理论上走不到, 这几条指令都要求有玩家实体
     }
 }
