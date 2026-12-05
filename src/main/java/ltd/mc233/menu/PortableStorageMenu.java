@@ -9,6 +9,11 @@ import net.minecraft.world.item.ItemStack;
 
 import ltd.mc233.PortableStorage;
 import ltd.mc233.core.StorageService;
+import ltd.mc233.data.StorageSavedData;
+import ltd.mc233.net.QueryPagePayload;
+import ltd.mc233.net.StoragePagePayload;
+import net.neoforged.neoforge.network.PacketDistributor;
+import java.util.List;
 
 /**
  * 界面打开时服务端这半边的逻辑对象。它只管界面里玩家背包那 36 格
@@ -21,6 +26,32 @@ public class PortableStorageMenu extends AbstractContainerMenu {
 
     /** 背包在界面里的起始高度(与原版大箱子对齐: 主背包 y=139, 快捷栏 y=197)。 */
     private static final int INV_TOP = 139;
+
+    private QueryPagePayload query = new QueryPagePayload("", 0, 54, -1, -2);
+    private StoragePagePayload page;
+
+    public StoragePagePayload page() {
+        return page;
+    }
+
+    public void acceptPage(StoragePagePayload page) {
+        this.page = page;
+    }
+
+    public void sendPage(ServerPlayer player, QueryPagePayload query) {
+        var data = StorageSavedData.get(player);
+        var storage = data.of(player);
+        if (query.sort() >= 0 && query.sort() <= 7) storage.setSortMode(query.sort());
+        if (query.tab() >= -1 && (query.tab() <= 0 || storage.tabExists(query.tab()))) storage.setCurrentTab(query.tab());
+        if (query.sort() >= 0 || query.tab() >= -1) data.setDirty();
+        var entries = storage.query(query.keyword(), storage.currentTab(), storage.sortMode());
+        int limit = Math.clamp(query.limit(), 1, 54);
+        int offset = Math.clamp(query.offset(), 0, Math.max(0, entries.size() - limit));
+        this.query = new QueryPagePayload(query.keyword(), offset, limit, -1, -2);
+        List<StoragePagePayload.Row> rows = entries.subList(offset, Math.min(entries.size(), offset + limit))
+            .stream().map(e -> new StoragePagePayload.Row(e.id(), e.proto(), e.count())).toList();
+        PacketDistributor.sendToPlayer(player, new StoragePagePayload(containerId, entries.size(), offset, rows));
+    }
 
     public PortableStorageMenu(int containerId, Inventory inv) {
         super(PortableStorage.STORAGE_MENU.get(), containerId);
@@ -58,7 +89,7 @@ public class PortableStorageMenu extends AbstractContainerMenu {
         slot.set(ItemStack.EMPTY);
         slot.setChanged();
         broadcastChanges();
-        StorageService.refresh(sp); // 数量变了, 刷新仓库那半边
+        sendPage(sp, query); // 数量变了, 刷新仓库那半边
         return ItemStack.EMPTY;
     }
 }
