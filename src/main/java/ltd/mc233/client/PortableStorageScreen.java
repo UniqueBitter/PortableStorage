@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import ltd.mc233.PortableStorage;
+import ltd.mc233.PortableStorageClient;
 import ltd.mc233.PsConfig;
 import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.LockSlotMsg;
@@ -241,6 +242,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     @Override
     protected void containerTick() {
         super.containerTick();
+        this.search.tick();
+        if (this.renameField != null) this.renameField.tick();
 
         // 拖动批量取出期间冻结刷新: 取过的格保持空着, 松手后统一重排
         if (!this.draggingWithdraw) {
@@ -296,7 +299,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
+        renderBackground(g);
         super.render(g, mouseX, mouseY, partialTick);
 
         drawTabs(g);
@@ -725,12 +728,12 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mx, double my, double scrollY) {
         if (scrollY != 0) {
             requestWindow(this.rowOffset + (scrollY > 0 ? -1 : 1));
             return true;
         }
-        return super.mouseScrolled(mx, my, scrollX, scrollY);
+        return super.mouseScrolled(mx, my, scrollY);
     }
 
     private void scrollToMouse(double my) {
@@ -764,6 +767,11 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) endRename(true);
             else if (key == GLFW.GLFW_KEY_ESCAPE) endRename(false);
             else this.renameField.keyPressed(key, scan, mods);
+            return true;
+        }
+        // 搜索框里要能输入仓库键对应的字符；其余时候用同一个快捷键开关仓库。
+        if (PortableStorageClient.OPEN.matches(key, scan) && !this.search.isFocused()) {
+            onClose();
             return true;
         }
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {

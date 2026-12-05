@@ -23,19 +23,13 @@ public final class StorageSavedData extends SavedData {
 
     private static final String FILE_ID = "portablestorage";
 
-    /** 1.20.2 起 computeIfAbsent 收的是这个 Factory, 不再是"读函数 + 构造函数"两个参数。 */
-    private static final SavedData.Factory<StorageSavedData> FACTORY = new SavedData.Factory<>(
-        StorageSavedData::new,
-        StorageSavedData::load,
-        null); // 没有 DataFixType —— 存的是本 mod 自己的结构, 原版数据修复器管不着
-
     private final Map<UUID, PlayerStorage> players = new HashMap<>();
 
     public StorageSavedData() {}
 
     /** 统一挂在主世界上, 这样任何维度里拿到的都是同一份数据。 */
     public static StorageSavedData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE_ID);
+        return server.overworld().getDataStorage().computeIfAbsent(StorageSavedData::load, StorageSavedData::new, FILE_ID);
     }
 
     public static StorageSavedData get(ServerPlayer player) {

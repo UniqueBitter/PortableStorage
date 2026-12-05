@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * 顺带验证 PinIn 能在 Minecraft 自带的 fastutil(8.5.12) 上正常工作 ——
+ * 顺带验证 PinIn 能在 Minecraft 自带的 fastutil(8.5.9) 上正常工作 ——
  * 构建脚本把 PinIn 的传递 fastutil 排掉了, 这些用例就是那个决定的护栏。
  */
 class PinInUtilTest {

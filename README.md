@@ -1,6 +1,6 @@
 # 随身仓库 (PortableStorage)
 
-Minecraft **1.20.2 Fabric** 的随身大仓库 mod。按一个键，随时随地打开一个可搜索、可分类、**容量无上限**的仓库，把背包整理得干干净净。
+Minecraft **1.20.1 Fabric** 的随身大仓库 mod。按一个键，随时随地打开一个可搜索、可分类、**容量无上限**的仓库，把背包整理得干干净净。
 
 - **包名**：`ltd.mc233` ・ **MODID**：`portablestorage`
 - **不注册任何物品或方块** —— 没有终端道具，没有扩容券，仓库靠快捷键开。
@@ -114,7 +114,7 @@ Minecraft **1.20.2 Fabric** 的随身大仓库 mod。按一个键，随时随地
 # 本机 JAVA_HOME 指向 JDK 8，而 Gradle 需要 17+
 $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 .\gradlew.bat build
-# 产物: build/libs/PortableStorage-fabric-2.0.0.jar
+# 产物: build/libs/PortableStorage-fabric-1.20.1-2.0.0.jar
 ```
 
 - 构建用 **Fabric Loom 1.17**，跑在 Gradle 9.7 + JDK 21 上，编译目标 Java 17。
@@ -133,7 +133,8 @@ $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 
 - **`main`**：1.7.10 Forge 原始版本（RetroFuturaGradle / GTNH），已冻结。
 - **`1.20.1-forge`**：功能最全的一支（DeceasedCraft 整合包），含合成终端与 CNPC / Lootr / JEI 集成。
-- **`1.20.2-fabric`**：本分支。只有仓库本体。
+- **`1.20.1-fabric`**：本分支。适配 Drehmal APOTHEOSIS 2.2.2f 汉化特供版，包含随身仓库与服主指令。
+- **`1.20.2-fabric`**：此移植所基于的 Fabric 版本。
 - **`1.21.1-neoforge`**：1.21.1 NeoForge 移植，尚未完成。
 
 ## 文档

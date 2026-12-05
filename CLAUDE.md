@@ -25,7 +25,8 @@
 |---|---|---|
 | `main` | 1.7.10 Forge (RetroFuturaGradle / GTNH) | 原始版本, 冻结不动 |
 | `1.20.1-forge` | 1.20.1 MinecraftForge 47.4.0 | 功能最全的一支。整合包: DeceasedCraft |
-| **`1.20.2-fabric`** | **1.20.2 Fabric** | **当前分支。只有仓库本体。用在原版 ATT2 地图 / 服务端** |
+| `1.20.2-fabric` | 1.20.2 Fabric | ATT2 地图 / 服务端 |
+| **`1.20.1-fabric`** | **1.20.1 Fabric** | **当前分支。用于 Drehmal APOTHEOSIS 2.2.2f 汉化特供版** |
 | `1.21.1-neoforge` | 1.21.1 NeoForge 21.1.242 | 半成品, 只有构建 + 数据层 |
 
 业务代码的参考底本是 `1.20.1-forge`(界面布局、数据层、服务层都从那儿搬的)。
@@ -180,9 +181,9 @@ Fabric 只有 `ServerTickEvents.END_SERVER_TICK`。磁铁、自动补货、`/god
   而 GitHub 下载在国内常常 SSL 握手就断(`SSL peer shut down incorrectly`), wrapper 根本拉不下发行版。
 - **Loom 1.17 要求 Gradle ≥ 9.5。** 低了会报 `No matching variant ... org.gradle.plugin.api-version`,
   看着像仓库问题, 其实是版本不够。
-- **PinIn 必须排除 `it.unimi.dsi`(fastutil)。** Minecraft 自带 fastutil 8.5.12, PinIn 拖来的是旧版,
+- **PinIn 必须排除 `it.unimi.dsi`(fastutil)。** Minecraft 自带 fastutil 8.5.9, PinIn 拖来的是旧版,
   进了类路径就会盖掉 MC 那份, 启动即 `NoSuchMethodError: Int2ObjectMap.computeIfAbsent`。
-  `PinInUtilTest` 就是这条决定的护栏 —— 它跑在钉死的 8.5.12 上。
+  `PinInUtilTest` 就是这条决定的护栏 —— 它跑在钉死的 8.5.9 上。
 - **`processResources` 要显式 `filteringCharset = "UTF-8"`**, 否则 `expand()` 用系统编码, 中文变乱码。
 - **run 目录是 `run/fabric-client` / `run/fabric-server`, 不是 `run/client` / `run/server`。**
   `run/` 不进 git、各分支共用, 同一个开发世界被 1.20.1 和 1.20.2 轮流开, 会被高版本单向升级,
