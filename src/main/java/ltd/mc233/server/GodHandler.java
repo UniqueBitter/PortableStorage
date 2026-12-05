@@ -2,7 +2,6 @@ package ltd.mc233.server;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,22 +12,18 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 
 import ltd.mc233.PortableStorage;
-import ltd.mc233.PsConfig;
 import ltd.mc233.core.StorageService;
 import ltd.mc233.data.PlayerStorage;
 
 /**
- * /god 的六项: 免伤、攻击必杀、幸运拉满、范围击杀、常驻饱食、自动清负面。六项各自独立开关。
+ * /god 的六项: 免伤、攻击必杀、稀有装备加成、范围击杀、常驻饱食、自动清负面。六项各自独立开关。
  * <p>
- * 前两项挂在伤害事件上, 其余四项在 tick 里维持。
+ * 前两项挂在伤害事件上, 幸运在战利品生成时判定，其余三项在 tick 里维持。
  */
 public final class GodHandler {
 
@@ -36,10 +31,6 @@ public final class GodHandler {
 
     /** 范围击杀每几 tick 扫一次。5 tick(0.25 秒)已经完全无感, 但比每 tick 扫省掉 80% 的范围查询。 */
     private static final int AURA_SCAN_INTERVAL = 5;
-
-    /** 幸运加成那个属性修饰符的固定 id。固定下来才能反复"查有没有 → 加/删"而不会叠出好几份。 */
-    private static final UUID LUCK_MODIFIER_ID = UUID.fromString("6b2f1a44-9d3e-4c17-8f5a-2e7c0d91b3f8");
-    private static final String LUCK_MODIFIER_NAME = "portablestorage.god.luck";
 
     private static boolean loggedError = false;
 
@@ -67,7 +58,7 @@ public final class GodHandler {
         });
     }
 
-    /** 幸运、范围击杀、饱食、清负面。由服务端 tick 事件每 tick 调一次, 自己遍历在线玩家。 */
+    /** 范围击杀、饱食、清负面。由服务端 tick 事件每 tick 调一次, 自己遍历在线玩家。 */
     public static void tick(MinecraftServer server) {
         try {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) doTick(player);
@@ -81,8 +72,6 @@ public final class GodHandler {
 
     private static void doTick(ServerPlayer player) {
         PlayerStorage s = StorageService.storage(player);
-
-        syncLuck(player, s.godLuck());
 
         if (s.godFood()) {
             player.getFoodData().setFoodLevel(20);
@@ -98,37 +87,6 @@ public final class GodHandler {
         }
 
         if (s.godAura()) aura(player, s.auraRadius());
-    }
-
-    /**
-     * 幸运拉满: 往 {@code generic.luck} 上挂一个加成, 关掉就摘下来。
-     * <p>
-     * 走属性而不是去改地图自己那套记分板, 有三个好处:
-     * <ul>
-     * <li><b>不用知道地图是怎么算幸运的</b>, 换一张图照样能用;</li>
-     * <li><b>不会被覆盖</b> —— 冒险地图那套幸运常常每隔几 tick 就整个重算一遍, 直接写记分板会被
-     * 立刻抹掉; 属性修饰符是独立的一份, 和地图挂上来的那份叠加;</li>
-     * <li><b>关掉自动回到原值</b>, 不需要自己记"之前是多少"。</li>
-     * </ul>
-     * 战利品表读的就是 {@code player.getLuck()}(即这个属性), 杀怪掉落和开箱都吃它。
-     * <p>
-     * 用 <b>transient</b>(不写进玩家存档): 每 tick 自愈, 重连后由这里重新挂上; 哪天把 mod 卸了,
-     * 存档里也不会留下一个摘不掉的幸运。
-     */
-    private static void syncLuck(ServerPlayer player, boolean on) {
-        AttributeInstance luck = player.getAttribute(Attributes.LUCK);
-        if (luck == null) return;
-        AttributeModifier now = luck.getModifier(LUCK_MODIFIER_ID);
-
-        if (!on) {
-            if (now != null) luck.removeModifier(LUCK_MODIFIER_ID);
-            return;
-        }
-        double want = PsConfig.luckBonus();
-        if (now != null && now.getAmount() == want) return; // 已经是对的, 不用动
-        if (now != null) luck.removeModifier(LUCK_MODIFIER_ID); // 配置改过了, 换成新值
-        luck.addTransientModifier(
-            new AttributeModifier(LUCK_MODIFIER_ID, LUCK_MODIFIER_NAME, want, AttributeModifier.Operation.ADDITION));
     }
 
     /**

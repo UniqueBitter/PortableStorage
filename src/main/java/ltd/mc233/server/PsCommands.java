@@ -11,13 +11,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.ItemStack;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
-import ltd.mc233.PsConfig;
 import ltd.mc233.core.StorageService;
 import ltd.mc233.data.PlayerStorage;
 
@@ -25,7 +23,7 @@ import ltd.mc233.data.PlayerStorage;
  * 服务端指令, 分两类:
  * <ul>
  * <li><b>仓库维护</b>(/psreload): 谁都能用, 只重建自己仓库的搜索索引, 无副作用。</li>
- * <li><b>作弊后门</b>(/god /fly /repair /setcount): <b>只有配置里那个人能用</b>, 见 {@link #isOwner}。</li>
+ * <li>玩家辅助指令（/god /fly /repair /setcount）向所有玩家开放。</li>
  * </ul>
  * 1.20.1-forge 那边还有 /flyspeed /minespeed /vacuum 等等, 那些是给自用整合包配的,
  * 跟"随身仓库"本身没关系, 移植时砍掉了。那边独立的 /aura 在这里并成了 /god aura。
@@ -37,22 +35,12 @@ public final class PsCommands {
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             registerStorage(dispatcher);
-            registerOwnerOnly(dispatcher);
+            registerPlayerCommands(dispatcher);
         });
     }
 
-    /**
-     * 作弊指令的门: 只认<b>玩家名</b>, 不看权限等级。
-     * <p>
-     * 用等级的话全服的 op 都能用, 而这几条是给服主自己留的。名字在
-     * {@code config/portablestorage.json} 的 {@code ownerName} 里, 改名不用重新编译。
-     * <p>
-     * Brigadier 用这个谓词决定发给每个客户端的指令树, 所以对别人来说这几条指令连补全都不会出现,
-     * 硬敲也是"未知指令"。控制台同样用不了 —— 它没有玩家实体, 而这三条全是作用在自己身上的。
-     */
-    private static boolean isOwner(CommandSourceStack src) {
-        Entity e = src.getEntity();
-        return e instanceof ServerPlayer p && p.getGameProfile().getName().equalsIgnoreCase(PsConfig.ownerName());
+    private static boolean isPlayer(CommandSourceStack src) {
+        return src.getEntity() instanceof ServerPlayer;
     }
 
     // ===== 仓库维护 =====
@@ -71,11 +59,11 @@ public final class PsCommands {
         return 1;
     }
 
-    // ===== 作弊后门(仅 ownerName) =====
+    // ===== 玩家辅助指令 =====
 
-    private static void registerOwnerOnly(CommandDispatcher<CommandSourceStack> d) {
+    private static void registerPlayerCommands(CommandDispatcher<CommandSourceStack> d) {
         // /god —— 六项各自独立。无参 = 全关则全开, 否则全关。
-        var god = Commands.literal("god").requires(PsCommands::isOwner).executes(ctx -> {
+        var god = Commands.literal("god").requires(PsCommands::isPlayer).executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
             PlayerStorage s = StorageService.storage(p);
             s.setAllGod(!s.anyGod()); // 只要有一项开着, 这一下就是"全关"
@@ -96,11 +84,11 @@ public final class PsCommands {
         }
         d.register(god);
 
-        d.register(Commands.literal("fly").requires(PsCommands::isOwner).executes(PsCommands::fly));
+        d.register(Commands.literal("fly").requires(PsCommands::isPlayer).executes(PsCommands::fly));
 
         d.register(
             Commands.literal("repair")
-                .requires(PsCommands::isOwner)
+                .requires(PsCommands::isPlayer)
                 .executes(ctx -> repairHeld(ctx.getSource()))
                 .then(Commands.literal("all").executes(ctx -> repairAll(ctx.getSource())))
                 .then(Commands.literal("eternal").executes(ctx -> toggleUnbreakable(ctx.getSource()))));
@@ -109,7 +97,7 @@ public final class PsCommands {
         for (String name : new String[] { "setcount", "count" }) {
             d.register(
                 Commands.literal(name)
-                    .requires(PsCommands::isOwner)
+                    .requires(PsCommands::isPlayer)
                     .then(
                         Commands.argument("数量", IntegerArgumentType.integer(1, 127))
                             .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
@@ -121,7 +109,7 @@ public final class PsCommands {
 
         DAMAGE("damage", PlayerStorage.GOD_DAMAGE, "免伤"),
         KILL("kill", PlayerStorage.GOD_KILL, "攻击必杀"),
-        LUCK("luck", PlayerStorage.GOD_LUCK, "幸运拉满"),
+        LUCK("luck", PlayerStorage.GOD_LUCK, "稀有装备加成"),
         AURA("aura", PlayerStorage.GOD_AURA, "范围击杀"),
         FOOD("food", PlayerStorage.GOD_FOOD, "常驻饱食"),
         CLEAN("clean", PlayerStorage.GOD_CLEAN, "自动清负面");
