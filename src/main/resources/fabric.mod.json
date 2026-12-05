@@ -10,7 +10,7 @@
   "license": "${modLicense}",
   "environment": "*",
   "accessWidener": "portablestorage.accesswidener",
-  "mixins": ["portablestorage.loot.mixins.json"],
+  "mixins": ["portablestorage.loot.mixins.json", "portablestorage.mining.mixins.json"],
   "entrypoints": {
     "main": [
       "ltd.mc233.PortableStorage"

@@ -1,6 +1,7 @@
 package ltd.mc233.server;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -19,15 +20,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import ltd.mc233.core.StorageService;
 import ltd.mc233.data.PlayerStorage;
 
-/**
- * 服务端指令, 分两类:
- * <ul>
- * <li><b>仓库维护</b>(/psreload): 谁都能用, 只重建自己仓库的搜索索引, 无副作用。</li>
- * <li>玩家辅助指令（/god /fly /repair /setcount）向所有玩家开放。</li>
- * </ul>
- * 1.20.1-forge 那边还有 /flyspeed /minespeed /vacuum 等等, 那些是给自用整合包配的,
- * 跟"随身仓库"本身没关系, 移植时砍掉了。那边独立的 /aura 在这里并成了 /god aura。
- */
+/** 玩家辅助指令与仓库维护指令。 */
 public final class PsCommands {
 
     private PsCommands() {}
@@ -83,6 +76,38 @@ public final class PsCommands {
             god = god.then(sub);
         }
         d.register(god);
+        d.register(Commands.literal("aura").requires(PsCommands::isPlayer)
+            .executes(ctx -> setGod(ctx.getSource(), GodMode.AURA, null))
+            .then(Commands.literal("on").executes(ctx -> setGod(ctx.getSource(), GodMode.AURA, true)))
+            .then(Commands.literal("off").executes(ctx -> setGod(ctx.getSource(), GodMode.AURA, false)))
+            .then(Commands.argument("半径", IntegerArgumentType.integer(1, 128))
+                .executes(ctx -> setAura(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "半径")))));
+
+        d.register(
+            Commands.literal("flyspeed")
+                .requires(PsCommands::isPlayer)
+                .then(
+                    Commands.argument("倍数", FloatArgumentType.floatArg(0.1F, 50F))
+                        .executes(ctx -> flySpeed(ctx.getSource(), FloatArgumentType.getFloat(ctx, "倍数")))));
+
+        for (String name : new String[] { "minespeed", "instabreak", "insta" }) {
+            d.register(
+                Commands.literal(name)
+                    .requires(PsCommands::isPlayer)
+                    .executes(ctx -> {
+                        ServerPlayer p = ctx.getSource().getPlayerOrException();
+                        return setMineSpeed(ctx.getSource(), !StorageService.storage(p).mineSpeedOn(), -1);
+                    })
+                    .then(Commands.literal("off").executes(ctx -> setMineSpeed(ctx.getSource(), false, -1)))
+                    .then(Commands.literal("on").executes(ctx -> setMineSpeed(ctx.getSource(), true, -1)))
+                    .then(
+                        Commands.argument("倍数", IntegerArgumentType.integer(1, 10000))
+                            .executes(
+                                ctx -> setMineSpeed(
+                                    ctx.getSource(),
+                                    true,
+                                    IntegerArgumentType.getInteger(ctx, "倍数")))));
+        }
 
         d.register(Commands.literal("fly").requires(PsCommands::isPlayer).executes(PsCommands::fly));
 
@@ -174,6 +199,27 @@ public final class PsCommands {
         if (!a.mayfly) a.flying = false;
         p.onUpdateAbilities();
         msg(ctx.getSource(), "飞行 " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        return 1;
+    }
+
+    private static int flySpeed(CommandSourceStack src, float mult)
+        throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        p.getAbilities().setFlyingSpeed(0.05F * mult); // 0.05 是原版默认飞行速度
+        p.onUpdateAbilities();
+        msg(src, "飞行速度: " + mult + " 倍", ChatFormatting.GREEN);
+        return 1;
+    }
+
+    private static int setMineSpeed(CommandSourceStack src, boolean on, int multiplier)
+        throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        if (multiplier > 0) StorageService.storage(p).setMineSpeed(multiplier);
+        StorageService.storage(p).setMineSpeedOn(on);
+        StorageService.data(p).setDirty();
+        ltd.mc233.net.PsNetwork.syncMining(p); // 客户端也得知道, 否则两端算的破坏进度对不上
+        msg(src, "挖掘: " + (on ? StorageService.storage(p).mineSpeed() + " 倍" : "关"),
+            on ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
 

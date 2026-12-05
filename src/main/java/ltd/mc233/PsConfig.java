@@ -33,6 +33,8 @@ public final class PsConfig {
     private static boolean autoRestock = true;
     /** 打开随身仓库界面时自动聚焦搜索框(界面里点放大镜按钮也能切换)。 */
     private static boolean autoFocusSearch = true;
+    private static boolean glowEnabled = true;
+    private static int glowRadius = 32;
     /**
      * 读配置。文件不存在就按默认值现写一份出来。
      * <p>
@@ -46,6 +48,8 @@ public final class PsConfig {
                 if (o != null) {
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
+                    if (o.has("glowEnabled")) glowEnabled = o.get("glowEnabled").getAsBoolean();
+                    if (o.has("glowRadius")) glowRadius = clamp(o.get("glowRadius").getAsInt(), 4, 128);
                     if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
                 }
             }
@@ -60,6 +64,8 @@ public final class PsConfig {
             JsonObject o = new JsonObject();
             o.addProperty("magnetRadius", magnetRadius);
             o.addProperty("autoRestock", autoRestock);
+            o.addProperty("glowEnabled", glowEnabled);
+            o.addProperty("glowRadius", glowRadius);
             o.addProperty("autoFocusSearch", autoFocusSearch);
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, GSON.toJson(o), StandardCharsets.UTF_8);
@@ -89,6 +95,20 @@ public final class PsConfig {
     /** 界面里切换后立刻写回文件, 重启仍记住。 */
     public static void setAutoFocusSearch(boolean v) {
         autoFocusSearch = v;
+        save();
+    }
+
+    public static boolean glowEnabled() {
+        return glowEnabled;
+    }
+
+    public static int glowRadius() {
+        return glowRadius;
+    }
+
+    public static void setGlow(boolean enabled, int radius) {
+        glowEnabled = enabled;
+        glowRadius = clamp(radius, 4, 128);
         save();
     }
 }
