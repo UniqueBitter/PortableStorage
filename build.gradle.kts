@@ -83,3 +83,8 @@ tasks.named<ShadowJar>("shadowJar") {
         exclude(dependency("org.xerial:sqlite-jdbc:.*"))
     }
 }
+
+tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("LICENSE")) { into("META-INF") }
+    from(rootProject.file("LICENSES")) { into("META-INF/LICENSES") }
+}

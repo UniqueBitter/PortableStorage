@@ -106,3 +106,7 @@ Minecraft **1.7.10 Forge** 的随身大仓库 mod。随时随地打开一个可�
 - **`general-backpack`**:通用版,原灰色 UI,功能与 main 一致(不带木质背景/按钮配色)。
 
 更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 许可证
+
+本项目自有源码采用 [Mozilla Public License 2.0](LICENSE)。第三方代码、构建工具和数据遵循各自的许可，随模组分发的第三方声明见 [LICENSES](LICENSES/README.md)。
