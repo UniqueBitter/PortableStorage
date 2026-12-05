@@ -56,7 +56,19 @@ public final class PlayerStorage {
     /** 磁铁档位: 0=关 1=优先进背包 2=直接进仓库。 */
     private int magnetMode;
     /** /god 无敌。 */
-    private boolean god;
+    public static final int GOD_DAMAGE = 0;
+    public static final int GOD_KILL = 1;
+    public static final int GOD_FOOD = 2;
+    public static final int GOD_CLEAN = 3;
+    public static final int GOD_LUCK = 4;
+    public static final int GOD_AURA = 5;
+
+    private boolean godDamage; // 免伤
+    private boolean godKill; // 攻击必杀
+    private boolean godFood; // 常驻饱食
+    private boolean godClean; // 自动清负面效果
+    private boolean godLuck; // 幸运拉满
+
     /** /minespeed 挖掘加速开关。 */
     private boolean mineSpeedOn;
     /** /minespeed 倍数。和开关分开存, 关掉再开还是上次那个倍数。 */
@@ -292,12 +304,50 @@ public final class PlayerStorage {
         magnetMode = (magnetMode + 1) % 3;
     }
 
+    /** 兼容旧版仅查询免伤状态的调用。 */
     public boolean god() {
-        return god;
+        return godDamage;
     }
 
-    public void setGod(boolean v) {
-        god = v;
+    /** 旧接口管理原有的四项能力。 */
+    public void setGod(boolean on) {
+        godDamage = on;
+        godKill = on;
+        godFood = on;
+        godClean = on;
+    }
+
+    public boolean god(int mode) {
+        return switch (mode) {
+            case GOD_KILL -> godKill;
+            case GOD_FOOD -> godFood;
+            case GOD_CLEAN -> godClean;
+            case GOD_LUCK -> godLuck;
+            case GOD_AURA -> auraOn;
+            default -> godDamage;
+        };
+    }
+
+    public void setGod(int mode, boolean on) {
+        switch (mode) {
+            case GOD_KILL -> godKill = on;
+            case GOD_FOOD -> godFood = on;
+            case GOD_CLEAN -> godClean = on;
+            case GOD_LUCK -> godLuck = on;
+            case GOD_AURA -> auraOn = on;
+            default -> godDamage = on;
+        }
+    }
+
+    public boolean anyGod() {
+        return godDamage || godKill || godFood || godClean || godLuck || auraOn;
+    }
+
+    /** 六项一起设。用于 /god 无参那一下: 全关则全开, 否则全关。 */
+    public void setAllGod(boolean on) {
+        setGod(on);
+        godLuck = on;
+        auraOn = on;
     }
 
     public boolean mineSpeedOn() {
@@ -355,7 +405,11 @@ public final class PlayerStorage {
         tag.putInt("LastTab", lastTab);
         tag.putInt("SortMode", sortMode);
         tag.putInt("MagnetMode", magnetMode);
-        tag.putBoolean("God", god);
+        tag.putBoolean("GodDamage", godDamage);
+        tag.putBoolean("GodKill", godKill);
+        tag.putBoolean("GodFood", godFood);
+        tag.putBoolean("GodClean", godClean);
+        tag.putBoolean("GodLuck", godLuck);
         tag.putBoolean("MineSpeedOn", mineSpeedOn);
         tag.putInt("MineSpeed", mineSpeed);
         tag.putBoolean("AuraOn", auraOn);
@@ -388,7 +442,12 @@ public final class PlayerStorage {
         s.lastTab = tag.contains("LastTab") ? tag.getInt("LastTab") : TAB_ALL;
         s.sortMode = tag.getInt("SortMode");
         s.magnetMode = tag.getInt("MagnetMode");
-        s.god = tag.getBoolean("God");
+        boolean legacyGod = tag.getBoolean("God");
+        s.godDamage = tag.contains("GodDamage") ? tag.getBoolean("GodDamage") : legacyGod;
+        s.godKill = tag.contains("GodKill") ? tag.getBoolean("GodKill") : legacyGod;
+        s.godFood = tag.contains("GodFood") ? tag.getBoolean("GodFood") : legacyGod;
+        s.godClean = tag.contains("GodClean") ? tag.getBoolean("GodClean") : legacyGod;
+        s.godLuck = tag.getBoolean("GodLuck"); // 老存档里没有这一项, 默认关
         // 早先是个 boolean(只有开/关), 老存档读成"快速"档
         // 早先存的是"挖掘档位"(0关/1快/2瞬破), 现在换成倍速。老存档只取"开着没"这一位。
         s.mineSpeedOn = tag.contains("MineSpeedOn") ? tag.getBoolean("MineSpeedOn")

@@ -83,9 +83,8 @@ public final class PsClientEvents {
      */
     @SubscribeEvent
     public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
-        event.getDispatcher()
-            .register(
-                Commands.literal("glow").executes(ctx -> {
+        for (String name : new String[] { "glow", "itemglow", "portablestorage:loot" }) {
+            event.getDispatcher().register(Commands.literal(name).executes(ctx -> {
                     PsConfig.setGlow(!PsConfig.glowEnabled(), PsConfig.glowRadius());
                     ctx.getSource().sendSuccess(() -> status(), false);
                     return 1;
@@ -95,6 +94,7 @@ public final class PsClientEvents {
                         ctx.getSource().sendSuccess(() -> status(), false);
                         return 1;
                     })));
+        }
     }
 
     private static Component status() {

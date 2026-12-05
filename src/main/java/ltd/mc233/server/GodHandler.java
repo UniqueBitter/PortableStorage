@@ -2,6 +2,10 @@ package ltd.mc233.server;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
@@ -14,9 +18,13 @@ import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import ltd.mc233.core.StorageService;
+import ltd.mc233.data.PlayerStorage;
 
 /** /god 无敌: 免疫一切伤害、攻击必杀、常驻饱食并自动清负面效果。 */
 public final class GodHandler {
+
+    private static final UUID LUCK_MODIFIER_ID = UUID.fromString("6b2f1a44-9d3e-4c17-8f5a-2e7c0d91b3f8");
+    private static final String LUCK_MODIFIER_NAME = "portablestorage.god.luck";
 
     private GodHandler() {}
 
@@ -27,6 +35,19 @@ public final class GodHandler {
     public static void setGod(ServerPlayer player, boolean on) {
         StorageService.storage(player).setGod(on);
         StorageService.data(player).setDirty();
+    }
+
+    private static void syncLuck(ServerPlayer player, boolean on) {
+        AttributeInstance luck = player.getAttribute(Attributes.LUCK);
+        if (luck == null) return;
+        boolean applied = luck.getModifier(LUCK_MODIFIER_ID) != null;
+        if (on == applied) return;
+        if (on) {
+            luck.addTransientModifier(new AttributeModifier(
+                LUCK_MODIFIER_ID, LUCK_MODIFIER_NAME, 1.0, AttributeModifier.Operation.ADDITION));
+        } else {
+            luck.removeModifier(LUCK_MODIFIER_ID);
+        }
     }
 
     /** 在最早的阶段整个取消伤害 —— 坠落、火、虚空全都拦得住。 */
@@ -46,7 +67,7 @@ public final class GodHandler {
      */
     @SubscribeEvent
     public static void onDamage(LivingDamageEvent event) {
-        if (event.getSource().getEntity() instanceof ServerPlayer sp && isGod(sp)) {
+        if (event.getSource().getEntity() instanceof ServerPlayer sp && StorageService.storage(sp).god(PlayerStorage.GOD_KILL)) {
             LivingEntity target = event.getEntity();
             // 加上护盾值: 吸收护盾在这一步之前已经扣过, 但多给一点没坏处
             event.setAmount(target.getMaxHealth() + target.getAbsorptionAmount() + 1.0F);
@@ -57,12 +78,13 @@ public final class GodHandler {
     public static void onTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         if (!(event.player instanceof ServerPlayer sp)) return;
-        if (!isGod(sp)) return;
-
-        sp.getFoodData().setFoodLevel(20);
-        sp.getFoodData().setSaturation(20.0F);
-
-        if (sp.getActiveEffects().isEmpty()) return;
+        PlayerStorage state = StorageService.storage(sp);
+        syncLuck(sp, state.god(PlayerStorage.GOD_LUCK));
+        if (state.god(PlayerStorage.GOD_FOOD)) {
+            sp.getFoodData().setFoodLevel(20);
+            sp.getFoodData().setSaturation(20.0F);
+        }
+        if (!state.god(PlayerStorage.GOD_CLEAN) || sp.getActiveEffects().isEmpty()) return;
         List<MobEffect> bad = new ArrayList<>();
         for (MobEffectInstance inst : sp.getActiveEffects()) {
             if (inst.getEffect().getCategory() == MobEffectCategory.HARMFUL) bad.add(inst.getEffect());

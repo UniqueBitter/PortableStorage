@@ -20,6 +20,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import ltd.mc233.core.StorageService;
+import ltd.mc233.data.PlayerStorage;
 
 /** 服务端指令。/glow 是纯客户端显示, 注册在客户端那边(见 PsClientEvents)。 */
 public final class PsCommands {
@@ -88,7 +89,26 @@ public final class PsCommands {
                     Commands.argument("倍数", FloatArgumentType.floatArg(0.1F, 50F))
                         .executes(ctx -> flySpeed(ctx.getSource(), FloatArgumentType.getFloat(ctx, "倍数")))));
 
-        d.register(Commands.literal("god").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::god));
+        var god = Commands.literal("god").requires(s -> s.getEntity() instanceof ServerPlayer).executes(ctx -> {
+            ServerPlayer p = ctx.getSource().getPlayerOrException();
+            PlayerStorage s = StorageService.storage(p);
+            s.setAllGod(!s.anyGod()); // 只要有一项开着, 这一下就是"全关"
+            return afterGodChange(ctx.getSource(), p, null);
+        });
+        for (GodMode m : GodMode.values()) {
+            var sub = Commands.literal(m.literal)
+                .executes(ctx -> setGod(ctx.getSource(), m, null))
+                .then(Commands.literal("on").executes(ctx -> setGod(ctx.getSource(), m, true)))
+                .then(Commands.literal("off").executes(ctx -> setGod(ctx.getSource(), m, false)));
+            // 范围击杀多一个半径参数: 带数字 = 设半径并开启(和 1.20.1-forge 的 /aura 用法一致)
+            if (m == GodMode.AURA) {
+                sub = sub.then(
+                    Commands.argument("半径", IntegerArgumentType.integer(1, 128))
+                        .executes(ctx -> setGodAura(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "半径"))));
+            }
+            god = god.then(sub);
+        }
+        d.register(god);
 
         // 无参 = 开关切换(倍数保持上次设的); 带数字 = 设倍数并开启。
         // instabreak/insta 是老名字, 留着当别名, 免得改了手感肌肉记忆。
@@ -111,20 +131,12 @@ public final class PsCommands {
                                     IntegerArgumentType.getInteger(ctx, "倍数")))));
         }
 
-        // 无参 = 开关切换(半径保持上次设的); 带数字 = 设半径并开启。
-        d.register(
-            Commands.literal("aura")
-                .requires(s -> s.hasPermission(LEVEL))
-                .executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                    return setAura(ctx.getSource(), !StorageService.storage(p).auraOn(), -1);
-                })
-                .then(Commands.literal("off").executes(ctx -> setAura(ctx.getSource(), false, -1)))
-                .then(Commands.literal("on").executes(ctx -> setAura(ctx.getSource(), true, -1)))
-                .then(
-                    Commands.argument("半径", IntegerArgumentType.integer(1, 128))
-                        .executes(
-                            ctx -> setAura(ctx.getSource(), true, IntegerArgumentType.getInteger(ctx, "半径")))));
+        d.register(Commands.literal("aura").requires(s -> s.getEntity() instanceof ServerPlayer)
+            .executes(ctx -> setGod(ctx.getSource(), GodMode.AURA, null))
+            .then(Commands.literal("on").executes(ctx -> setGod(ctx.getSource(), GodMode.AURA, true)))
+            .then(Commands.literal("off").executes(ctx -> setGod(ctx.getSource(), GodMode.AURA, false)))
+            .then(Commands.argument("半径", IntegerArgumentType.integer(1, 128))
+                .executes(ctx -> setGodAura(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "半径")))));
 
         d.register(
             Commands.literal("repair")
@@ -133,8 +145,8 @@ public final class PsCommands {
                 .then(Commands.literal("all").executes(ctx -> repairAll(ctx.getSource())))
                 .then(Commands.literal("eternal").executes(ctx -> toggleUnbreakable(ctx.getSource()))));
 
-        d.register(
-            Commands.literal("setcount")
+        for (String name : new String[] { "setcount", "count" }) d.register(
+            Commands.literal(name)
                 .requires(s -> s.hasPermission(LEVEL))
                 .then(
                     Commands.argument("数量", IntegerArgumentType.integer(1, 127))
@@ -202,12 +214,60 @@ public final class PsCommands {
         return 1;
     }
 
-    private static int god(CommandContext<CommandSourceStack> ctx)
-        throws CommandSyntaxException {
-        ServerPlayer p = ctx.getSource().getPlayerOrException();
-        boolean on = !GodHandler.isGod(p);
-        GodHandler.setGod(p, on);
-        msg(ctx.getSource(), "无敌: " + (on ? "开" : "关"), on ? ChatFormatting.GREEN : ChatFormatting.RED);
+    /** /god 的六个子命令。声明顺序就是状态行里的显示顺序。 */
+    private enum GodMode {
+
+        DAMAGE("damage", PlayerStorage.GOD_DAMAGE, "免伤"),
+        KILL("kill", PlayerStorage.GOD_KILL, "攻击必杀"),
+        LUCK("luck", PlayerStorage.GOD_LUCK, "幸运"),
+        AURA("aura", PlayerStorage.GOD_AURA, "范围击杀"),
+        FOOD("food", PlayerStorage.GOD_FOOD, "常驻饱食"),
+        CLEAN("clean", PlayerStorage.GOD_CLEAN, "自动清负面");
+
+        final String literal;
+        final int id;
+        final String label;
+
+        GodMode(String literal, int id, String label) {
+            this.literal = literal;
+            this.id = id;
+            this.label = label;
+        }
+    }
+
+    /** @param on null = 切换当前状态 */
+    private static int setGod(CommandSourceStack src, GodMode mode, Boolean on) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        PlayerStorage s = StorageService.storage(p);
+        s.setGod(mode.id, on == null ? !s.god(mode.id) : on);
+        return afterGodChange(src, p, mode);
+    }
+
+    /** 设范围击杀的半径, 并顺手开启。 */
+    private static int setGodAura(CommandSourceStack src, int radius) throws CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        PlayerStorage s = StorageService.storage(p);
+        s.setAuraRadius(radius);
+        s.setGod(PlayerStorage.GOD_AURA, true);
+        return afterGodChange(src, p, GodMode.AURA);
+    }
+
+    /**
+     * 改完落盘, 回一句话 —— 只说改的是哪一项, 不复述其余五项。
+     *
+     * @param changed 这次动的是哪一项; null = 无参 /god 那种六项一起动
+     */
+    private static int afterGodChange(CommandSourceStack src, ServerPlayer p, GodMode changed) {
+        StorageService.data(p).setDirty();
+        PlayerStorage s = StorageService.storage(p);
+
+        boolean on = changed == null ? s.anyGod() : s.god(changed.id);
+        String what = changed == null ? "/god" : changed.label;
+        String text = what + (on ? " 开" : " 关");
+        // 范围击杀单看开关不够, 半径才是它实际的威力
+        if (changed == GodMode.AURA && on) text += " " + s.auraRadius() + " 格";
+
+        msg(src, text, on ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;
     }
 
@@ -220,18 +280,6 @@ public final class PsCommands {
         StorageService.data(p).setDirty();
         MineSpeedHandler.sync(p); // 客户端也得知道, 否则两端算的破坏进度对不上
         msg(src, "挖掘: " + MineSpeedHandler.label(on, StorageService.storage(p).mineSpeed()),
-            on ? ChatFormatting.GREEN : ChatFormatting.RED);
-        return 1;
-    }
-
-    /** radius 传 -1 表示"沿用上次设的半径"。 */
-    private static int setAura(CommandSourceStack src, boolean on, int radius)
-        throws CommandSyntaxException {
-        ServerPlayer p = src.getPlayerOrException();
-        if (radius > 0) StorageService.storage(p).setAuraRadius(radius);
-        StorageService.storage(p).setAuraOn(on);
-        StorageService.data(p).setDirty();
-        msg(src, on ? "光环: " + StorageService.storage(p).auraRadius() + " 格" : "光环: 关",
             on ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
     }
