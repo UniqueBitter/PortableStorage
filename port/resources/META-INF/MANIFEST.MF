@@ -1,0 +1,4 @@
+Manifest-Version: 1.0
+FMLCorePlugin: ltd.mc233.storage164.asm.TradePlugin
+FMLCorePluginContainsFMLMod: true
+
