@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+[[mods]]
+modId="psmagnetfix"
+version="1.0.0"
+displayName="随身仓库 · 磁铁修复"
+description="允许磁铁收取地图中可拾取的防损毁物品。"
+[[dependencies.psmagnetfix]]
+modId="portablestorage"
+mandatory=true
+versionRange="[2.0.0]"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.psmagnetfix]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="BOTH"

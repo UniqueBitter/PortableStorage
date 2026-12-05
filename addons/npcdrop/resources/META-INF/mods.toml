@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+[[mods]]
+modId="psnpcdrop"
+version="1.0.0"
+displayName="随身仓库 · NPC 掉落概率"
+description="使用 /npcdrop 为自己的 CustomNPCs 击杀指定掉落概率。"
+[[dependencies.psnpcdrop]]
+modId="customnpcs"
+mandatory=true
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.psnpcdrop]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="BOTH"
