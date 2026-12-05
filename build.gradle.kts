@@ -51,6 +51,8 @@ val resourceProps = mapOf(
 )
 
 tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("LICENSE")) { into("META-INF") }
+    from(rootProject.file("LICENSES")) { into("META-INF/LICENSES") }
     inputs.properties(resourceProps)
     // 必须显式指定 —— 否则 expand() 会用系统默认编码读写, 中文的描述会变成乱码
     filteringCharset = "UTF-8"
