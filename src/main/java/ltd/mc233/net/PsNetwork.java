@@ -36,6 +36,15 @@ public final class PsNetwork {
     public static final ResourceLocation PAGE_RESULT = id("page_result");
     public static final ResourceLocation MAGNET_MODE = id("magnet_mode");
 
+    public static final ResourceLocation MINE_SPEED = id("mine_speed");
+
+    public static void syncMining(ServerPlayer player) {
+        if (!ServerPlayNetworking.canSend(player, MINE_SPEED)) return;
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(ltd.mc233.server.MiningSpeed.multiplier(player));
+        ServerPlayNetworking.send(player, MINE_SPEED, buf);
+    }
+
     private static ResourceLocation id(String path) {
         return new ResourceLocation(PortableStorage.MODID, path);
     }
@@ -47,6 +56,11 @@ public final class PsNetwork {
      * 真正动游戏状态的部分丢进 {@code server.execute} 回主线程干。
      */
     public static void registerServer() {
+        net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents.REGISTER.register((handler, sender, server, channels) -> {
+            if (channels.contains(MINE_SPEED)) server.execute(() -> syncMining(handler.player));
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
+            (handler, sender, server) -> syncMining(handler.player));
         ServerPlayNetworking.registerGlobalReceiver(PS_ACTION, (server, player, handler, buf, sender) -> {
             PsActionMsg msg = PsActionMsg.decode(buf);
             server.execute(() -> {

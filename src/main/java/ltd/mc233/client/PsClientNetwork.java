@@ -27,6 +27,12 @@ public final class PsClientNetwork {
 
     /** 注册 S2C 收包。处理器同样在 netty 线程上跑, 所以当场解包、回主线程再动界面。 */
     public static void registerReceivers() {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+            (handler, client) -> ltd.mc233.server.MiningSpeed.clientMultiplier = 0);
+        ClientPlayNetworking.registerGlobalReceiver(PsNetwork.MINE_SPEED, (client, handler, buf, sender) -> {
+            int multiplier = buf.readVarInt();
+            client.execute(() -> ltd.mc233.server.MiningSpeed.clientMultiplier = multiplier);
+        });
         ClientPlayNetworking.registerGlobalReceiver(PsNetwork.PAGE_RESULT, (client, handler, buf, sender) -> {
             PageResultMsg msg = PageResultMsg.decode(buf);
             client.execute(() -> ClientPageState.accept(msg));

@@ -33,13 +33,8 @@ public final class PsConfig {
     private static boolean autoRestock = true;
     /** 打开随身仓库界面时自动聚焦搜索框(界面里点放大镜按钮也能切换)。 */
     private static boolean autoFocusSearch = true;
-    /**
-     * 作弊指令(/god /repair /setcount)的唯一使用者, 按玩家名匹配, 大小写不敏感。
-     * <p>
-     * 刻意<b>不</b>用权限等级: 那样全服的 op 都能用, 而这几条是给服主自己留的后门。
-     * 写在配置里而不是钉死在代码里, 是因为改名字不该要重新编译一次 mod。
-     */
-    private static String ownerName = "Unique_Bitter";
+    private static boolean glowEnabled = true;
+    private static int glowRadius = 32;
     /**
      * /god luck 给的幸运加成。
      * <p>
@@ -61,8 +56,9 @@ public final class PsConfig {
                 if (o != null) {
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
+                    if (o.has("glowEnabled")) glowEnabled = o.get("glowEnabled").getAsBoolean();
+                    if (o.has("glowRadius")) glowRadius = clamp(o.get("glowRadius").getAsInt(), 4, 128);
                     if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
-                    if (o.has("ownerName")) ownerName = o.get("ownerName").getAsString();
                     if (o.has("luckBonus")) luckBonus = clamp(o.get("luckBonus").getAsInt(), 0, 1024);
                 }
             }
@@ -77,8 +73,9 @@ public final class PsConfig {
             JsonObject o = new JsonObject();
             o.addProperty("magnetRadius", magnetRadius);
             o.addProperty("autoRestock", autoRestock);
+            o.addProperty("glowEnabled", glowEnabled);
+            o.addProperty("glowRadius", glowRadius);
             o.addProperty("autoFocusSearch", autoFocusSearch);
-            o.addProperty("ownerName", ownerName);
             o.addProperty("luckBonus", luckBonus);
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, GSON.toJson(o), StandardCharsets.UTF_8);
@@ -105,10 +102,6 @@ public final class PsConfig {
         return autoFocusSearch;
     }
 
-    public static String ownerName() {
-        return ownerName;
-    }
-
     public static int luckBonus() {
         return luckBonus;
     }
@@ -116,6 +109,20 @@ public final class PsConfig {
     /** 界面里切换后立刻写回文件, 重启仍记住。 */
     public static void setAutoFocusSearch(boolean v) {
         autoFocusSearch = v;
+        save();
+    }
+
+    public static boolean glowEnabled() {
+        return glowEnabled;
+    }
+
+    public static int glowRadius() {
+        return glowRadius;
+    }
+
+    public static void setGlow(boolean enabled, int radius) {
+        glowEnabled = enabled;
+        glowRadius = clamp(radius, 4, 128);
         save();
     }
 }

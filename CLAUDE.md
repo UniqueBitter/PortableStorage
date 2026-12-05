@@ -13,11 +13,7 @@
    全 mod 唯一的注册项是一个 `MenuType`(见 `PortableStorage.STORAGE_MENU`)。
 2. **容量没有上限。** 能存多少种物品完全不受限制。代码里不应该出现任何"放不下 / 仓库满了"的分支 ——
    如果你在写这种判断, 说明理解错了。
-3. **这一支只做仓库本体 + 几条服主后门。** `/flyspeed` `/minespeed`、`/vacuum`、合成终端、
-   掉落物浮空名牌、CustomNPCs / Lootr / JEI 集成 —— 这些都在 `1.20.1-forge` 分支上,
-   **刻意没有移植过来**。要加之前先问, 别顺手补上。
-   后来按要求加回的是 `/god` `/fly` `/repair` `/setcount`, 见下面"作弊指令"一节;
-   那边独立的 `/aura` 并成了 `/god aura`。
+3. 本分支同步通用玩家辅助指令。仓库与整合包专用功能按分支维护。
 
 ## 分支
 
@@ -67,7 +63,7 @@ ltd/mc233/
   menu/                   PortableStorageMenu —— 只管界面里那 36 格玩家背包
   net/                    频道 id + 消息 record + 服务端收包(PsNetwork)
   server/
-    PsCommands            /psreload(所有人) + /god /fly /repair /setcount(仅 ownerName)
+    PsCommands            仓库维护与玩家辅助指令（普通玩家可用）
     MagnetHandler         磁铁
     RestockHandler        锁定格自动补货
     GodHandler            /god 那六项的实现(免伤/必杀走伤害事件, 幸运/范围击杀/饱食/清负面走 tick)
@@ -99,13 +95,8 @@ NBT 里是一个字节, 存不下大数。任何时候都别把总数塞回 Item
 **不要用** `FriendlyByteBuf#writeItem`: 它只对可损耗 / 主动覆盖 NBT 的物品发送 NBT, 于是"被改过名的石头"
 到客户端就丢了自定义名, 界面显示会和仓库里实际存的对不上。`Bufs` 把 NBT 原样发过去。
 
-### 作弊指令按玩家名放行, 不看权限等级
-`/god` `/fly` `/repair` `/setcount`(别名 `/count`) 的 `requires` 是 `PsCommands.isOwner` —— 比对
-`config/portablestorage.json` 里的 `ownerName`(默认 `Unique_Bitter`, 大小写不敏感)。
-**别改成 `hasPermission(N)`**: 那样全服的 op 都能用, 而这几条是给服主一个人留的。
-
-Brigadier 拿这个谓词生成发给每个客户端的指令树, 所以对别人来说这三条连补全都不出现。
-控制台也用不了 —— 它没有玩家实体, 而这三条全作用在自己身上。
+### 玩家辅助指令权限
+联机玩家均可使用作用于自己的辅助指令。入口通过 `PsCommands.isPlayer` 检查玩家身份。
 
 ### 指令的回话别用 `sendSuccess`
 `PsCommands.msg` 是直接 `player.sendSystemMessage`, **不走 `src.sendSuccess`**。

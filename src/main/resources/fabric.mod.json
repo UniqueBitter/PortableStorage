@@ -9,6 +9,7 @@
   ],
   "license": "${modLicense}",
   "environment": "*",
+  "mixins": ["portablestorage.mining.mixins.json"],
   "entrypoints": {
     "main": [
       "ltd.mc233.PortableStorage"

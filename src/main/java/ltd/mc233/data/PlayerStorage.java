@@ -63,6 +63,9 @@ public final class PlayerStorage {
     /** 磁铁档位: 0=关 1=优先进背包 2=直接进仓库。 */
     private int magnetMode;
 
+    private boolean mineSpeedOn;
+    private int mineSpeed = 5;
+
     /**
      * /god 的六项, 各自独立开关。
      * <p>
@@ -287,6 +290,24 @@ public final class PlayerStorage {
         return godAura;
     }
 
+    public boolean mineSpeedOn() {
+        return mineSpeedOn;
+    }
+
+    public void setMineSpeedOn(boolean on) {
+        mineSpeedOn = on;
+    }
+
+    public int mineSpeed() {
+        return mineSpeed;
+    }
+
+    public void setMineSpeed(int multiplier) {
+        // 上不封顶到 10000 纯粹是防手滑输个天文数字; 实际效果早就被
+        // MineSpeedHandler 的单 tick 进度上限截住了, 再大也只是"顶到最快"。
+        mineSpeed = Math.max(1, Math.min(10000, multiplier));
+    }
+
     public int auraRadius() {
         return auraRadius;
     }
@@ -351,6 +372,8 @@ public final class PlayerStorage {
         tag.putBoolean("GodClean", godClean);
         tag.putBoolean("GodLuck", godLuck);
         tag.putBoolean("GodAura", godAura);
+        tag.putBoolean("MineSpeedOn", mineSpeedOn);
+        tag.putInt("MineSpeed", mineSpeed);
         tag.putInt("AuraRadius", auraRadius);
 
         ListTag tabList = new ListTag();
@@ -387,6 +410,8 @@ public final class PlayerStorage {
         s.godClean = tag.contains("GodClean") ? tag.getBoolean("GodClean") : legacyGod;
         s.godLuck = tag.getBoolean("GodLuck"); // 老存档里没有这一项, 默认关
         // 1.20.1-forge 的 /aura 是独立指令: 老存档里开关叫 AuraOn, 且更早的版本用"半径>0 即开着"
+        s.mineSpeedOn = tag.getBoolean("MineSpeedOn");
+        if (tag.contains("MineSpeed")) s.setMineSpeed(tag.getInt("MineSpeed"));
         int savedRadius = tag.getInt("AuraRadius");
         s.godAura = tag.contains("GodAura") ? tag.getBoolean("GodAura")
             : (tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0);
