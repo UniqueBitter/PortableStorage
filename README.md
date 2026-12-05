@@ -21,3 +21,7 @@
 ## 构建
 
 在项目目录运行 `gradlew.bat jar`，产物在 `build/libs/`。
+
+## 许可证
+
+本项目自有源码采用 [Mozilla Public License 2.0](LICENSE)。第三方代码、构建工具和数据遵循各自的许可，随模组分发的第三方声明见 [LICENSES](LICENSES/README.md)。

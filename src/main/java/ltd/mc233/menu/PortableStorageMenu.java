@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.menu;
 
 import net.minecraft.server.level.ServerPlayer;

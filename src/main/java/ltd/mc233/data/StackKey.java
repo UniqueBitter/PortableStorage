@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.data;
 
 import net.minecraft.core.component.DataComponentPatch;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.core;
 
 /** 磁铁吸到一堆物品后, 决定多少进背包、多少直接进仓库。纯算术, 方便单测。 */

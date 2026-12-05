@@ -59,6 +59,8 @@ neoForge {
     }
 
     tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("LICENSE")) { into("META-INF") }
+    from(rootProject.file("LICENSES")) { into("META-INF/LICENSES") }
         inputs.properties(props)
         filesMatching(listOf("META-INF/neoforge.mods.toml", "pack.mcmeta")) {
             expand(props)
