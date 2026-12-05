@@ -17,6 +17,9 @@ public final class Glow extends Warehouse.Command {
     static boolean enabled,focus;
     static int radius;
     Glow(){super("glow");}
+    @Override public java.util.List<String> func_71514_a(){
+        return java.util.Arrays.asList("itemglow","loot");
+    }
     static void init(){
         enabled=Warehouse.config.get("glow","enabled",true).getBoolean(true);
         focus=Warehouse.config.get("client","autoFocusSearch",true).getBoolean(true);
