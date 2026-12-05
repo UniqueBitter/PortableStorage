@@ -55,6 +55,12 @@ public class AnnotatedCommand extends CommandBase {
     }
 
     @Override
+    public boolean canCommandSenderUseCommand(ICommandSender sender) {
+        if (meta.level() == 0 && playerOnly) return sender instanceof EntityPlayerMP;
+        return super.canCommandSenderUseCommand(sender);
+    }
+
+    @Override
     public String getCommandUsage(ICommandSender sender) {
         return meta.usage()
             .isEmpty() ? "/" + meta.name() : meta.usage();

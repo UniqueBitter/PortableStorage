@@ -49,9 +49,16 @@ Minecraft **1.7.10 Forge** 的随身大仓库 mod。随时随地打开一个可�
 | `/storage cap default [数量]` | 设/查**新玩家默认起始容量**(随存档存,不带参数=查询) |
 | `/storage lock\|unlock [玩家]` | 锁定/解锁某玩家打开仓库的能力 |
 | `/storage autovoucher [on\|off]` | 栏位拓展器进背包是否自动使用 |
-| `/glow [半径]` | 物品浮空名牌高亮:开/关,或设生效半径(默认开) |
 | `/reload`(别名 `psreload`/`psreindex`) | 重建搜索索引 |
-| `/fly` `/god` `/repair` 等 | 若干便捷指令(注解式 `@Cmd` 框架) |
+| `/glow [半径]` | 显示掉落物名牌，可用 4–128 格。别名 `/itemglow`、`/loot` |
+| `/fly`、`/flyspeed <0.1–50>` | 切换飞行、设置速度倍数 |
+| `/god [模式] [on\|off]` | 支持 damage、kill、luck、aura、food、clean。无参切换全部 |
+| `/aura [半径]` | 与 `/god aura` 共用开关，可用 on、off 或 1–128 格 |
+| `/minespeed [倍数]` | 可用 on、off 或 1–10000 倍，别名 /insta、/instabreak |
+| `/repair [all\|eternal]` | 修复手持、修复全部、切换永久耐久 |
+| `/setcount <数量>` | 修改手持物品数量，别名 /count |
+
+辅助指令对普通联机玩家开放。1.7.10 的 `/god luck` 给原有掉落计算加一级抢夺。
 
 ## 按键(游戏设置→按键→「随身仓库」分类里可改)
 

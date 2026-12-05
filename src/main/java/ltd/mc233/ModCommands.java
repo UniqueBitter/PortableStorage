@@ -19,7 +19,7 @@ public class ModCommands {
         s.addChatMessage(new ChatComponentText(text));
     }
 
-    @Cmd(name = "fly", usage = "/fly - 切换飞行")
+    @Cmd(name = "fly", level = 0, usage = "/fly - 切换飞行")
     public void fly(EntityPlayerMP p, String[] a) {
         boolean on = !p.capabilities.allowFlying;
         p.capabilities.allowFlying = on;
@@ -28,7 +28,7 @@ public class ModCommands {
         msg(p, "飞行: " + (on ? "§a开" : "§c关"));
     }
 
-    @Cmd(name = "flyspeed", usage = "/flyspeed <倍数> - 飞行速度倍数(1=默认, 最大50)")
+    @Cmd(name = "flyspeed", level = 0, usage = "/flyspeed <倍数> - 飞行速度倍数(1=默认, 最大50)")
     public void flySpeed(EntityPlayerMP p, String[] a) {
         if (a.length < 1) throw new WrongUsageException("/flyspeed <倍数>");
         float mult;
@@ -43,7 +43,7 @@ public class ModCommands {
         msg(p, "§a飞行速度: §e" + mult + "§a 倍");
     }
 
-    @Cmd(name = "setcount", aliases = "count", usage = "/setcount <数量> - 把手中物品数量改为该值(1-1000000)")
+    @Cmd(name = "setcount", level = 0, aliases = "count", usage = "/setcount <数量> - 把手中物品数量改为该值(1-1000000)")
     public void setCount(EntityPlayerMP p, String[] a) {
         if (a.length < 1) throw new WrongUsageException("/setcount <数量>");
         int n;
@@ -64,7 +64,7 @@ public class ModCommands {
         msg(p, "§a已把手中物品数量改为 §e" + n);
     }
 
-    @Cmd(name = "repair", usage = "/repair [all|eternal] - 修复手中物品(all=全部, eternal=不可破坏)", tab = { "all", "eternal" })
+    @Cmd(name = "repair", level = 0, usage = "/repair [all|eternal] - 修复手中物品(all=全部, eternal=不可破坏)", tab = { "all", "eternal" })
     public void repair(EntityPlayerMP p, String[] a) {
         if (a.length >= 1 && a[0].equalsIgnoreCase("eternal")) {
             ItemStack held = p.inventory.getCurrentItem();
@@ -123,11 +123,64 @@ public class ModCommands {
         return c;
     }
 
-    @Cmd(name = "god", usage = "/god - 切换无敌")
-    public void god(EntityPlayerMP p, String[] a) {
-        boolean on = !GodHandler.isGod(p);
-        GodHandler.setGod(p, on);
-        msg(p, "无敌: " + (on ? "§a开" : "§c关"));
+    @Cmd(name = "god", level = 0, usage = "/god [damage|kill|luck|aura|food|clean] [on|off]",
+        tab = { "damage", "kill", "luck", "aura", "food", "clean" })
+    public void god(EntityPlayerMP p, String[] args) {
+        if (args.length == 0) {
+            boolean enabled = GodHandler.modes(p) == 0;
+            GodHandler.data(p).setInteger("psGodModes", enabled ? GodHandler.ALL : 0);
+            msg(p, "神模式" + (enabled ? "已全部开启" : "已全部关闭"));
+            return;
+        }
+        if (args.length > 2) throw new WrongUsageException("/god <模式> [on|off]");
+        String name = args[0].toLowerCase(java.util.Locale.ROOT);
+        int mode = GodHandler.mode(name);
+        if (mode == 0) throw new WrongUsageException("/god [damage|kill|luck|aura|food|clean]");
+        boolean enabled = !GodHandler.enabled(p, mode);
+        if (args.length == 2) {
+            if ("on".equalsIgnoreCase(args[1])) enabled = true;
+            else if ("off".equalsIgnoreCase(args[1])) enabled = false;
+            else if (mode == GodHandler.AURA) {
+                GodHandler.data(p).setInteger("psAuraRadius", number(args[1], 128));
+                enabled = true;
+            } else throw new WrongUsageException("/god " + name + " [on|off]");
+        }
+        int modes = GodHandler.modes(p);
+        GodHandler.data(p).setInteger("psGodModes", enabled ? modes | mode : modes & ~mode);
+        msg(p, name + (enabled ? " 开" : " 关") + (enabled && mode == GodHandler.AURA ? " " + GodHandler.radius(p) + " 格" : ""));
+    }
+
+    @Cmd(name = "aura", level = 0, usage = "/aura [on|off|半径]", tab = { "on", "off" })
+    public void aura(EntityPlayerMP p, String[] args) {
+        if (args.length > 1) throw new WrongUsageException("/aura [on|off|半径]");
+        god(p, args.length == 0 ? new String[] { "aura" } : new String[] { "aura", args[0] });
+    }
+
+    @Cmd(name = "minespeed", aliases = { "insta", "instabreak" }, level = 0,
+        usage = "/minespeed [on|off|倍数]", tab = { "on", "off" })
+    public void mineSpeed(EntityPlayerMP p, String[] args) {
+        if (args.length > 1) throw new WrongUsageException("/minespeed [on|off|倍数]");
+        NBTTagCompound data = GodHandler.data(p);
+        boolean enabled = !data.getBoolean("psMining");
+        if (args.length == 1) {
+            if ("on".equalsIgnoreCase(args[0])) enabled = true;
+            else if ("off".equalsIgnoreCase(args[0])) enabled = false;
+            else {
+                data.setInteger("psMineSpeed", number(args[0], 10000));
+                enabled = true;
+            }
+        }
+        data.setBoolean("psMining", enabled);
+        int speed = GodHandler.syncMining(p);
+        msg(p, enabled ? "挖掘速度 " + speed + " 倍" : "挖掘加速已关闭");
+    }
+
+    private static int number(String input, int max) {
+        try {
+            int value = Integer.parseInt(input);
+            if (value >= 1 && value <= max) return value;
+        } catch (NumberFormatException ignored) {}
+        throw new WrongUsageException("请输入 1 到 " + max + " 的整数");
     }
 
     @Cmd(name = "reload", aliases = { "psreload", "psreindex" }, usage = "/reload - 重建随身仓库搜索索引")
@@ -153,22 +206,5 @@ public class ModCommands {
         }
         StorageService.refresh(p);
         msg(p, "§a搜索索引重建完成: §e" + done + " §a项已更新" + (skipped > 0 ? "§7, " + skipped + " 项跳过(物品失效)" : ""));
-    }
-
-    // 纯客户端显示, 无需玩家/高权限 → 用 ICommandSender 签名(非 playerOnly), level 0。
-    @Cmd(name = "glow", aliases = { "itemglow", "loot" }, level = 0, usage = "/glow [半径] - 附近掉落物上方显示名字(默认开, 无参切换开关)")
-    public void glow(ICommandSender s, String[] a) {
-        if (a.length >= 1) {
-            try {
-                ItemGlowState.radius = Math.max(4, Math.min(128, Integer.parseInt(a[0])));
-                ItemGlowState.enabled = true;
-            } catch (NumberFormatException e) {
-                msg(s, "§c用法: /glow [半径数字]");
-                return;
-            }
-        } else {
-            ItemGlowState.enabled = !ItemGlowState.enabled;
-        }
-        msg(s, ItemGlowState.enabled ? "§a掉落物名字: 开 §7(半径 " + ItemGlowState.radius + " 格)" : "§e掉落物名字: 关");
     }
 }

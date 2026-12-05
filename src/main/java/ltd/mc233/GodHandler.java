@@ -4,6 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityCreature;
+import net.minecraft.entity.ai.attributes.IAttribute;
+import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.ai.attributes.RangedAttribute;
+import net.minecraft.util.DamageSource;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
@@ -16,22 +24,86 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 // 无敌(/god): 在 LivingAttackEvent 最早阶段取消该玩家受到的所有伤害(含坠落/火/虚空等)。
 public class GodHandler {
 
-    public static boolean isGod(EntityPlayer p) {
-        return p.getEntityData()
-            .getCompoundTag("PlayerPersisted")
-            .getBoolean("psGod");
+    static final int DAMAGE = 1, KILL = 2, FOOD = 4, CLEAN = 8, LUCK = 16, AURA = 32;
+    static final int ALL = DAMAGE | KILL | FOOD | CLEAN | LUCK | AURA;
+    public static final IAttribute MINING = new RangedAttribute("portablestorage.mining", 0, 0, 10000).setShouldWatch(true);
+
+    static int mode(String name) {
+        switch (name) {
+            case "damage": return DAMAGE;
+            case "kill": return KILL;
+            case "food": return FOOD;
+            case "clean": return CLEAN;
+            case "luck": return LUCK;
+            case "aura": return AURA;
+            default: return 0;
+        }
     }
 
-    public static void setGod(EntityPlayer p, boolean on) {
+    static NBTTagCompound data(EntityPlayer p) {
         NBTTagCompound data = p.getEntityData();
-        NBTTagCompound persist = data.getCompoundTag("PlayerPersisted");
-        if (!data.hasKey("PlayerPersisted")) data.setTag("PlayerPersisted", persist);
-        persist.setBoolean("psGod", on);
+        if (!data.hasKey("PlayerPersisted")) data.setTag("PlayerPersisted", new NBTTagCompound());
+        return data.getCompoundTag("PlayerPersisted");
+    }
+
+    static int modes(EntityPlayer player) {
+        NBTTagCompound data = data(player);
+        if (data.hasKey("psGodModes")) return data.getInteger("psGodModes");
+        return data.getBoolean("psGod") ? DAMAGE | KILL | FOOD | CLEAN : 0;
+    }
+
+    static boolean enabled(EntityPlayer player, int flag) {
+        return (modes(player) & flag) != 0;
+    }
+
+    public static boolean lucky(EntityPlayer player) {
+        return enabled(player, LUCK);
+    }
+
+    static int radius(EntityPlayer player) {
+        int radius = data(player).getInteger("psAuraRadius");
+        return radius > 0 ? Math.min(radius, 128) : 10;
+    }
+
+    static int syncMining(EntityPlayer player) {
+        NBTTagCompound data = data(player);
+        int speed = data.hasKey("psMineSpeed") ? data.getInteger("psMineSpeed") : 5;
+        int value = data.getBoolean("psMining") ? speed : 0;
+        IAttributeInstance attribute = player.getEntityAttribute(MINING);
+        if (attribute.getBaseValue() != value) attribute.setBaseValue(value);
+        return value;
+    }
+
+    @SubscribeEvent
+    public void onBreak(PlayerEvent.BreakSpeed event) {
+        double multiplier = event.entityPlayer.getEntityAttribute(MINING).getAttributeValue();
+        if (multiplier <= 0) return;
+        float speed = (float) (event.newSpeed * multiplier);
+        float hardness = event.block.getBlockHardness(event.entityPlayer.worldObj, event.x, event.y, event.z);
+        event.newSpeed = hardness > 0 ? Math.min(speed, hardness * 30 * 0.95F) : speed;
+    }
+
+    @SubscribeEvent
+    public void onHarvest(PlayerEvent.HarvestCheck event) {
+        if (event.entityPlayer.getEntityAttribute(MINING).getAttributeValue() > 0) event.success = true;
+    }
+
+    private static void aura(EntityPlayer p) {
+        if (!p.isEntityAlive() || p.ticksExisted % 5 != 0) return;
+        int r = radius(p);
+        for (Object candidate : p.worldObj.getEntitiesWithinAABB(EntityLiving.class, p.boundingBox.expand(r, r, r))) {
+            EntityLiving mob = (EntityLiving) candidate;
+            if (!mob.isEntityAlive() || p.isOnSameTeam(mob) || p.getDistanceSqToEntity(mob) > r * r) continue;
+            if (mob instanceof IMob || mob.getAttackTarget() == p
+                || (mob instanceof EntityCreature && ((EntityCreature) mob).getEntityToAttack() == p)) {
+                mob.attackEntityFrom(DamageSource.causePlayerDamage(p), mob.getMaxHealth() * 100 + 1000);
+            }
+        }
     }
 
     @SubscribeEvent
     public void onAttack(LivingAttackEvent e) {
-        if (e.entityLiving instanceof EntityPlayer && isGod((EntityPlayer) e.entityLiving)) {
+        if (e.entityLiving instanceof EntityPlayer && enabled((EntityPlayer) e.entityLiving, DAMAGE)) {
             e.setCanceled(true);
         }
     }
@@ -40,7 +112,7 @@ public class GodHandler {
     @SubscribeEvent
     public void onHurt(LivingHurtEvent e) {
         if (e.source == null || e.entityLiving == null) return;
-        if (e.source.getEntity() instanceof EntityPlayer && isGod((EntityPlayer) e.source.getEntity())) {
+        if (e.source.getEntity() instanceof EntityPlayer && enabled((EntityPlayer) e.source.getEntity(), KILL)) {
             e.ammount = e.entityLiving.getMaxHealth() + 1.0F;
         }
     }
@@ -51,12 +123,11 @@ public class GodHandler {
         if (e.phase != TickEvent.Phase.END) return;
         EntityPlayer p = e.player;
         if (p == null || p.worldObj == null || p.worldObj.isRemote) return;
-        if (!isGod(p)) return;
-        // 补满饥饿条 + 饱和度(addStats(20,1): 食物封顶到 20, 饱和度也拉到 20)。放在下面"无药水就return"之前, 否则平时没药水会被跳过。
-        p.getFoodStats()
-            .addStats(20, 1.0F);
-        if (p.getActivePotionEffects()
-            .isEmpty()) return;
+        syncMining(p);
+        int modes = modes(p);
+        if ((modes & AURA) != 0) aura(p);
+        if ((modes & FOOD) != 0) p.getFoodStats().addStats(20, 1.0F);
+        if ((modes & CLEAN) == 0 || p.getActivePotionEffects().isEmpty()) return;
         List<Integer> remove = new ArrayList<Integer>();
         for (Object o : p.getActivePotionEffects()) {
             PotionEffect pe = (PotionEffect) o;
