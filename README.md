@@ -137,3 +137,7 @@ $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 - **[操作手册 `docs/manual.html`](docs/manual.html)** —— 面向玩家的完整手册：快捷键、界面布局图、鼠标操作、标签、配置。单文件，双击就能用浏览器打开，不依赖网络。
 - 更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 - 开发说明见 [CLAUDE.md](CLAUDE.md)。
+
+## 许可证
+
+本项目自有源码采用 [Mozilla Public License 2.0](LICENSE)。第三方代码、构建工具和数据遵循各自的许可，随模组分发的第三方声明见 [LICENSES](LICENSES/README.md)。
