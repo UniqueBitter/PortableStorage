@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.client;
 
 import java.io.ByteArrayInputStream;

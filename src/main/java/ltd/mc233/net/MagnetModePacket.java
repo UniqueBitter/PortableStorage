@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.net;
 
 import net.minecraft.entity.player.EntityPlayerMP;

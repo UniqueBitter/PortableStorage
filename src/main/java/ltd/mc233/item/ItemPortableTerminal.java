@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.item;
 
 import net.minecraft.creativetab.CreativeTabs;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.proxy;
 
 import ltd.mc233.client.ItemGlowRenderer;
