@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.storage164.asm;
 import java.util.Map;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;

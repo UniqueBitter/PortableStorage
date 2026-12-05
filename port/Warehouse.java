@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.storage164;
 import cpw.mods.fml.common.*;
 import cpw.mods.fml.common.event.*;
@@ -10,7 +11,7 @@ import net.minecraft.util.ChatMessageComponent;
 import net.minecraft.command.*;
 import java.io.*;
 
-@Mod(modid="portablewarehouse164",name="随身仓库",version="2.2.8",acceptedMinecraftVersions="[1.6.4]")
+@Mod(modid="portablewarehouse164",name="随身仓库",version="2.2.9",acceptedMinecraftVersions="[1.6.4]")
 @NetworkMod(clientSideRequired=true,serverSideRequired=true,channels={Wire.CHANNEL},packetHandler=Wire.class)
 public class Warehouse {
     static net.minecraftforge.common.Configuration config;

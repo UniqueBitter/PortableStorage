@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.storage164;
 
 import net.minecraft.client.Minecraft;

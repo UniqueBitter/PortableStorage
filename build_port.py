@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """从 port 源码和资源构建 Minecraft 1.6.4 随身仓库。"""
 import argparse
 import json
@@ -34,6 +35,9 @@ def main():
         ], check=True)
         built = Path(temp) / output.name
         with zipfile.ZipFile(built, "w", zipfile.ZIP_DEFLATED) as jar:
+            jar.write(WORK / "LICENSE", "META-INF/LICENSE")
+            for notice in sorted((WORK / "LICENSES").iterdir()):
+                jar.write(notice, f"META-INF/LICENSES/{notice.name}")
             for root in (RESOURCES, classes):
                 for path in sorted(root.rglob("*")):
                     if path.is_file():
