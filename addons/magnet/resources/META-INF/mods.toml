@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[47,48)"
-license="All Rights Reserved"
+license="MPL-2.0"
 [[mods]]
 modId="psmagnetfix"
 version="1.0.0"
