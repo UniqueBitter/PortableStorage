@@ -10,6 +10,8 @@ public class ClientProxy extends CommonProxy {
     public void init() {
         super.init();
         KeyBindings.init();
+        net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new ltd.mc233.client.ClientUbCommand());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new ltd.mc233.client.BlockHighlights());
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new ltd.mc233.client.ItemGlowCommand());
         // 掉落物高亮渲染挂到 Forge 事件总线(RenderWorldLastEvent 在该总线上)。
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new ItemGlowRenderer());

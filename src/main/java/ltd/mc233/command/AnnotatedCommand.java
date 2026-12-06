@@ -31,11 +31,11 @@ public class AnnotatedCommand extends CommandBase {
     }
 
     // 反射 holder 的所有 @Cmd 方法, 逐个注册为服务端命令。
-    public static void registerAll(FMLServerStartingEvent event, Object holder) {
+    public static void registerAll(FMLServerStartingEvent event, Object holder, ltd.mc233.UbCommand ub) {
         for (Method m : holder.getClass()
             .getMethods()) {
             Cmd c = m.getAnnotation(Cmd.class);
-            if (c != null) event.registerServerCommand(new AnnotatedCommand(holder, m, c));
+            if (c != null) ub.add(event, new AnnotatedCommand(holder, m, c));
         }
     }
 

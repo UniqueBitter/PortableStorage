@@ -22,6 +22,7 @@ import ltd.mc233.net.NetworkHandler;
 public class KeyBindings {
 
     // 三个键各存一个对象, 后面 isPressed() 就是问它们"刚被按了吗"。
+    public static KeyBinding highlight;
     public static KeyBinding open; // 打开仓库
     public static KeyBinding magnet; // 切换磁铁档位
     public static KeyBinding depositAll; // 一键全部收纳
@@ -32,6 +33,8 @@ public class KeyBindings {
         magnet = new KeyBinding("key.portablestorage.magnet", Keyboard.KEY_K, "key.categories.portablestorage");
         depositAll = new KeyBinding("key.portablestorage.depositall", Keyboard.KEY_F, "key.categories.portablestorage");
         // 登记后它们会出现在游戏"控制"设置里, 玩家可以自己改键(所以默认 B/K/F, 但不写死)。
+        highlight = new KeyBinding("方块透视设置", Keyboard.KEY_O, "key.categories.portablestorage");
+        ClientRegistry.registerKeyBinding(highlight);
         ClientRegistry.registerKeyBinding(open);
         ClientRegistry.registerKeyBinding(magnet);
         ClientRegistry.registerKeyBinding(depositAll);
@@ -43,7 +46,17 @@ public class KeyBindings {
 
     // 每次有键盘输入, Forge 都会调这个方法。我们挨个问三个键"刚被按下没", 按了就发对应的包。
     @SubscribeEvent
+    public void tick(cpw.mods.fml.common.gameevent.TickEvent.ClientTickEvent e) {
+        if (e.phase == cpw.mods.fml.common.gameevent.TickEvent.Phase.START) BlockHighlights.tick();
+    }
+    @SubscribeEvent
+    public void light(cpw.mods.fml.common.gameevent.TickEvent.RenderTickEvent e) {
+        BlockHighlights.gamma(e.phase == cpw.mods.fml.common.gameevent.TickEvent.Phase.START);
+    }
+
+    @SubscribeEvent
     public void onKey(InputEvent.KeyInputEvent e) {
+        if (highlight.isPressed()) net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(new HighlightPanel());
         if (open.isPressed()) NetworkHandler.openStorage(); // ← 整条"开界面"链就从这行发出去
         if (magnet.isPressed()) NetworkHandler.cycleMagnet();
         if (depositAll.isPressed()) NetworkHandler.depositAll();
