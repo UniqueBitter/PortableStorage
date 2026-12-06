@@ -18,6 +18,7 @@ import ltd.mc233.core.StorageService;
 import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.PsNetwork;
 import ltd.mc233.net.StorageDeleteMsg;
+import ltd.mc233.server.FlightNoClip;
 import ltd.mc233.server.GodHandler;
 import ltd.mc233.server.MagnetHandler;
 import ltd.mc233.server.PsCommands;
@@ -59,6 +60,7 @@ public final class PortableStorage implements ModInitializer {
         // 这两处都按 UUID 记着每个玩家的运行时状态(补货的背包快照、界面的搜索词/翻页位置),
         // 不随存档走。公服上人来人往, 下线不清就是纯增长, 所以在这里一并丢掉。
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            server.execute(() -> FlightNoClip.forget(handler.player));
             RestockHandler.forget(handler.player.getUUID());
             StorageService.forget(handler.player.getUUID());
         });

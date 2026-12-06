@@ -23,6 +23,7 @@ import ltd.mc233.client.PortableStorageScreen;
 import ltd.mc233.client.PsClientNetwork;
 import ltd.mc233.net.PickFromStorageMsg;
 import ltd.mc233.net.PsActionMsg;
+import ltd.mc233.server.FlightNoClip;
 
 /** 客户端入口: 快捷键、界面、以及每 tick 的按键检测。 */
 public final class PortableStorageClient implements ClientModInitializer {
@@ -55,6 +56,7 @@ public final class PortableStorageClient implements ClientModInitializer {
         ltd.mc233.client.ItemGlowRenderer.register();
         BlockHighlights.register();
 
+        ClientTickEvents.START_CLIENT_TICK.register(client -> FlightNoClip.setClientServer(client.getSingleplayerServer()));
         ClientTickEvents.END_CLIENT_TICK.register(PortableStorageClient::onClientTick);
     }
 

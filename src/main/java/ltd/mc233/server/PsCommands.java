@@ -122,6 +122,11 @@ public final class PsCommands {
         }
 
         d.register(Commands.literal("fly").requires(PsCommands::isPlayer).executes(PsCommands::fly));
+        d.register(Commands.literal("noclip").requires(src ->
+                src.getEntity() instanceof ServerPlayer player && FlightNoClip.isLocalOwner(player))
+            .executes(ctx -> setNoClip(ctx.getSource(), null))
+            .then(Commands.literal("on").executes(ctx -> setNoClip(ctx.getSource(), true)))
+            .then(Commands.literal("off").executes(ctx -> setNoClip(ctx.getSource(), false))));
 
         d.register(
             Commands.literal("repair")
@@ -212,8 +217,19 @@ public final class PsCommands {
         Abilities a = p.abilities;
         a.mayfly = !a.mayfly;
         if (!a.mayfly) a.flying = false;
+        FlightNoClip.update(p);
         p.onUpdateAbilities();
         msg(ctx.getSource(), "飞行 " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        return 1;
+    }
+
+    private static int setNoClip(CommandSourceStack src, Boolean enabled) throws CommandSyntaxException {
+        ServerPlayer player = src.getPlayerOrException();
+        boolean on = enabled == null ? !FlightNoClip.enabled(player) : enabled;
+        FlightNoClip.setEnabled(player, on);
+        String text = on ? "飞行穿墙已开启" : "飞行穿墙已关闭";
+        if (on && !player.abilities.flying) text += player.abilities.mayfly ? "，开始飞行后生效" : "，请先用 /fly 并开始飞行";
+        msg(src, text, on ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;
     }
 

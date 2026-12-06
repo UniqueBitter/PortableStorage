@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "ltd.mc233.mixin",
   "compatibilityLevel": "JAVA_8",
-  "mixins": ["MiningProgressMixin", "MiningToolMixin", "GodDamageMixin"],
+  "mixins": ["MiningProgressMixin", "MiningToolMixin", "GodDamageMixin", "FlightNoClipPlayerMixin", "FlightNoClipConnectionMixin"],
   "client": ["LightTextureMixin", "ChestItemsAccessor"],
   "injectors": {"defaultRequire": 1}
 }
