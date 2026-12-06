@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import ltd.mc233.PortableStorage;
 import ltd.mc233.PsConfig;
 import ltd.mc233.core.StorageService;
+import ltd.mc233.core.Stacks;
 import ltd.mc233.data.PlayerStorage;
 import ltd.mc233.data.StackKey;
 import ltd.mc233.data.StorageEntry;
@@ -55,7 +56,7 @@ public final class RestockHandler {
         if (player.containerMenu instanceof PortableStorageMenu) return;
         if (player.tickCount % 3 != 0) return; // 降频, 与磁铁同理
 
-        NonNullList<ItemStack> items = player.getInventory().items;
+        NonNullList<ItemStack> items = player.inventory.items;
         ItemStack[] prev = LAST.get(player.getUUID());
         boolean changed = false;
 
@@ -68,7 +69,7 @@ public final class RestockHandler {
             int curCount;
             if (cur.isEmpty()) {
                 curCount = 0;
-            } else if (ItemStack.isSameItemSameTags(cur, was) && cur.getCount() < was.getCount()) {
+            } else if (Stacks.same(cur, was) && cur.getCount() < was.getCount()) {
                 curCount = cur.getCount();
             } else {
                 continue; // 没变少, 或者换成别的物品了 → 不补
@@ -97,7 +98,7 @@ public final class RestockHandler {
 
         if (changed) {
             StorageService.data(player).setDirty();
-            player.getInventory().setChanged();
+            player.inventory.setChanged();
             player.containerMenu.broadcastChanges();
         }
     }

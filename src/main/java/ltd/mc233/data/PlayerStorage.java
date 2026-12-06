@@ -8,10 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 
 import ltd.mc233.core.PinInUtil;
@@ -150,7 +149,7 @@ public final class PlayerStorage {
         boolean desc = sort > 0 && sort % 2 == 1;
         Comparator<StorageEntry> c = switch (by) {
             case 1 -> Comparator.comparingLong(StorageEntry::count);
-            case 2 -> Comparator.comparing(e -> String.valueOf(BuiltInRegistries.ITEM.getKey(e.proto().getItem())));
+            case 2 -> Comparator.comparing(e -> String.valueOf(Registry.ITEM.getKey(e.proto().getItem())));
             case 3 -> Comparator.comparingLong(StorageEntry::seq);
             default -> Comparator.comparing(StorageEntry::name);
         };
@@ -418,13 +417,13 @@ public final class PlayerStorage {
             : (tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0);
         if (savedRadius > 0) s.setAuraRadius(savedRadius);
 
-        ListTag tabList = tag.getList("Tabs", Tag.TAG_COMPOUND);
+        ListTag tabList = tag.getList("Tabs", 10);
         for (int i = 0; i < tabList.size(); i++) {
             CompoundTag tt = tabList.getCompound(i);
             s.tabs.add(new Tab(tt.getInt("Id"), tt.getString("Name")));
         }
 
-        ListTag entryList = tag.getList("Entries", Tag.TAG_COMPOUND);
+        ListTag entryList = tag.getList("Entries", 10);
         for (int i = 0; i < entryList.size(); i++) {
             StorageEntry e = StorageEntry.load(entryList.getCompound(i));
             if (e == null) continue; // 物品所属 mod 没了 → 跳过该行, 其余照常读出来

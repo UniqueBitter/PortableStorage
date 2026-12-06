@@ -15,6 +15,6 @@ public final class MiningSpeed {
             var storage = StorageService.storage(sp);
             return storage.mineSpeedOn() ? storage.mineSpeed() : 0;
         }
-        return player.level().isClientSide ? clientMultiplier : 0;
+        return player.level.isClientSide ? clientMultiplier : 0;
     }
 }

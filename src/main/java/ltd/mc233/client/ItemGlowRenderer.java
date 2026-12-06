@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.client;
 
-import org.joml.Matrix4f;
+import com.mojang.math.Matrix4f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -17,11 +16,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v1.ClientCommandManager;
+
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextComponent;
 
 import ltd.mc233.PsConfig;
 
@@ -35,9 +35,9 @@ public final class ItemGlowRenderer {
 
     public static void register() {
         WorldRenderEvents.LAST.register(ItemGlowRenderer::render);
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+        {
             for (String name : new String[] { "glow", "itemglow", "portablestorage:loot" }) {
-                dispatcher.register(ClientCommandManager.literal(name).executes(ctx -> {
+                ClientCommandManager.DISPATCHER.register(ClientCommandManager.literal(name).executes(ctx -> {
                         PsConfig.setGlow(!PsConfig.glowEnabled(), PsConfig.glowRadius());
                         ctx.getSource().sendFeedback(status());
                         return 1;
@@ -48,13 +48,13 @@ public final class ItemGlowRenderer {
                             return 1;
                         })));
             }
-        });
+        }
     }
 
     private static Component status() {
         return PsConfig.glowEnabled()
-            ? Component.literal("掉落物名字: 开 (半径 " + PsConfig.glowRadius() + " 格)").withStyle(ChatFormatting.GREEN)
-            : Component.literal("掉落物名字: 关").withStyle(ChatFormatting.YELLOW);
+            ? new TextComponent("掉落物名字: 开 (半径 " + PsConfig.glowRadius() + " 格)").withStyle(ChatFormatting.GREEN)
+            : new TextComponent("掉落物名字: 关").withStyle(ChatFormatting.YELLOW);
     }
 
     public static void render(WorldRenderContext event) {
@@ -104,9 +104,9 @@ public final class ItemGlowRenderer {
                 false,
                 matrix,
                 buffers,
-                Font.DisplayMode.SEE_THROUGH, // 穿墙可见
+                true, // 穿墙可见
                 bgColor,
-                LightTexture.FULL_BRIGHT);
+                15728880);
             pose.popPose();
             drewAny = true;
         }

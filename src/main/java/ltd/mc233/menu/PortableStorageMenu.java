@@ -35,6 +35,11 @@ public class PortableStorageMenu extends AbstractContainerMenu {
         }
     }
 
+    /** 菜单先排列背包 9–35，再排列快捷栏 0–8。 */
+    public static int inventoryIndex(Slot slot) {
+        return (slot.index + 9) % 36;
+    }
+
     /** 随身仓库不像箱子有距离限制, 走多远都能开着。 */
     @Override
     public boolean stillValid(Player player) {

@@ -29,6 +29,7 @@ public final class PsConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("portablestorage.json");
 
     /** 磁铁吸取半径(格), 1-128。 */
+    private static int luckBonus = 15;
     private static int magnetRadius = 32;
     /** 自动补货总开关: 锁定格里的物品被消耗时自动从随身仓库补满(每个玩家还能在界面里单独关)。 */
     private static boolean autoRestock = true;
@@ -47,6 +48,7 @@ public final class PsConfig {
                 String json = Files.readString(FILE, StandardCharsets.UTF_8);
                 JsonObject o = GSON.fromJson(json, JsonObject.class);
                 if (o != null) {
+                    if (o.has("luckBonus")) luckBonus = clamp(o.get("luckBonus").getAsInt(), 0, 1024);
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
                     if (o.has("glowEnabled")) glowEnabled = o.get("glowEnabled").getAsBoolean();
@@ -63,6 +65,7 @@ public final class PsConfig {
     public static void save() {
         try {
             JsonObject o = new JsonObject();
+            o.addProperty("luckBonus", luckBonus);
             o.addProperty("magnetRadius", magnetRadius);
             o.addProperty("autoRestock", autoRestock);
             o.addProperty("glowEnabled", glowEnabled);
@@ -80,6 +83,8 @@ public final class PsConfig {
     }
 
     // ===== 便捷读取 =====
+
+    public static int luckBonus() { return luckBonus; }
 
     public static int magnetRadius() {
         return magnetRadius;

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.client;
 
+import net.minecraft.network.chat.TextComponent;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 
 import ltd.mc233.net.PageResultMsg;
 
@@ -43,7 +44,7 @@ public final class ClientPageState {
             default -> "磁铁: 关";
         };
         mc.player.displayClientMessage(
-            Component.literal(text).withStyle(mode == 0 ? ChatFormatting.GRAY : ChatFormatting.GREEN),
+            new TextComponent(text).withStyle(mode == 0 ? ChatFormatting.GRAY : ChatFormatting.GREEN),
             true);
     }
 }

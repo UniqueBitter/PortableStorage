@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 package ltd.mc233;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.flag.FeatureFlags;
+import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
 import net.minecraft.world.inventory.MenuType;
 
 import net.fabricmc.api.ModInitializer;
@@ -18,6 +17,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import ltd.mc233.core.StorageService;
 import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.PsNetwork;
+import ltd.mc233.net.StorageDeleteMsg;
 import ltd.mc233.server.GodHandler;
 import ltd.mc233.server.MagnetHandler;
 import ltd.mc233.server.PsCommands;
@@ -32,24 +32,22 @@ import ltd.mc233.server.RestockHandler;
 public final class PortableStorage implements ModInitializer {
 
     public static final String MODID = "portablestorage";
-    public static final Logger LOG = LoggerFactory.getLogger("PortableStorage");
+    public static final Logger LOG = LogManager.getLogger("PortableStorage");
 
     /** 本 mod 唯一的注册内容: 打开仓库界面用的 MenuType。 */
-    public static final MenuType<PortableStorageMenu> STORAGE_MENU = Registry.register(
-        BuiltInRegistries.MENU,
-        new ResourceLocation(MODID, "storage"),
-        new MenuType<>(PortableStorageMenu::new, FeatureFlags.VANILLA_SET));
+    public static final MenuType<PortableStorageMenu> STORAGE_MENU = ScreenHandlerRegistry.registerSimple(
+        new ResourceLocation(MODID, "storage"), PortableStorageMenu::new);
 
     public static Component title() {
-        return Component.translatable("container.portablestorage.storage");
+        return new TranslatableComponent("container.portablestorage.storage");
     }
 
     @Override
     public void onInitialize() {
         PsConfig.load();
         PsNetwork.registerServer();
+        StorageDeleteMsg.registerReceiver();
         PsCommands.register();
-        GodHandler.register();
 
         // Fabric 没有"每玩家 tick"事件, 只有整个服务端的, 所以这三个处理器各自遍历在线玩家。
         // 磁铁和补货还各自降频到每 3 tick 才真干活; 遍历一遍在线玩家的开销可以忽略。

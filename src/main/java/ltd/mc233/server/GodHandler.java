@@ -3,6 +3,11 @@ package ltd.mc233.server;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import ltd.mc233.PsConfig;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,8 +19,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Enemy;
-
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 
 import ltd.mc233.PortableStorage;
 import ltd.mc233.core.StorageService;
@@ -33,30 +36,47 @@ public final class GodHandler {
     /** 范围击杀每几 tick 扫一次。5 tick(0.25 秒)已经完全无感, 但比每 tick 扫省掉 80% 的范围查询。 */
     private static final int AURA_SCAN_INTERVAL = 5;
 
+    private static final UUID LUCK_MODIFIER_ID = UUID.fromString("6b2f1a44-9d3e-4c17-8f5a-2e7c0d91b3f8");
+    private static final String LUCK_MODIFIER_NAME = "portablestorage.god.luck";
+
+    private static void syncLuck(ServerPlayer player, boolean on) {
+        AttributeInstance luck = player.getAttribute(Attributes.LUCK);
+        if (luck == null) return;
+        AttributeModifier now = luck.getModifier(LUCK_MODIFIER_ID);
+
+        if (!on) {
+            if (now != null) luck.removeModifier(LUCK_MODIFIER_ID);
+            return;
+        }
+        double want = PsConfig.luckBonus();
+        if (now != null && now.getAmount() == want) return; // 已经是对的, 不用动
+        if (now != null) luck.removeModifier(LUCK_MODIFIER_ID); // 配置改过了, 换成新值
+        luck.addTransientModifier(
+            new AttributeModifier(LUCK_MODIFIER_ID, LUCK_MODIFIER_NAME, want, AttributeModifier.Operation.ADDITION));
+    }
+
     private static boolean loggedError = false;
 
     /** 伤害相关的两项。注册一次, 之后一直生效(没开 god 的玩家走的是最前面那几个 return)。 */
-    public static void register() {
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            // 免伤: 在 LivingEntity#hurt 的最开头整个取消, 坠落、火、饥饿、虚空全都拦得住
-            if (entity instanceof ServerPlayer victim && StorageService.storage(victim).godDamage()) return false;
+    public static boolean allowDamage(LivingEntity entity, DamageSource source) {
+        // 免伤: 在 LivingEntity#hurt 的最开头整个取消, 坠落、火、饥饿、虚空全都拦得住
+        if (entity instanceof ServerPlayer victim && StorageService.storage(victim).godDamage()) return false;
 
-            // 攻击必杀: 把目标的血压到一个必死的值, 再放这一下伤害正常走完。
-            //
-            // 为什么不是"把伤害改大" —— 这个事件只能允许/取消, 改不了数值。而如果在这里直接
-            // 取消并另外补一记致命伤, 就会在 hurt() 的调用栈里重入 hurt(), 还得自己防递归。
-            // 压血这种写法让原版的死亡流程原样跑完, 击杀归属、掉落、经验、抢夺附魔、任务统计
-            // 全都正常。
-            //
-            // 0.001 这个值: 伤害要先过护甲和抗性。满附魔护甲(80%) × 抗性 III(60%) × 保护(80%)
-            // 叠下来也只能把 1 点基础伤害削到 0.016, 仍然够致死。
-            if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity
-                && StorageService.storage(attacker).godKill()) {
-                entity.setAbsorptionAmount(0);
-                entity.setHealth(0.001F);
-            }
-            return true;
-        });
+        // 攻击必杀: 把目标的血压到一个必死的值, 再放这一下伤害正常走完。
+        //
+        // 为什么不是"把伤害改大" —— 这个事件只能允许/取消, 改不了数值。而如果在这里直接
+        // 取消并另外补一记致命伤, 就会在 hurt() 的调用栈里重入 hurt(), 还得自己防递归。
+        // 压血这种写法让原版的死亡流程原样跑完, 击杀归属、掉落、经验、抢夺附魔、任务统计
+        // 全都正常。
+        //
+        // 0.001 这个值: 伤害要先过护甲和抗性。满附魔护甲(80%) × 抗性 III(60%) × 保护(80%)
+        // 叠下来也只能把 1 点基础伤害削到 0.016, 仍然够致死。
+        if (source.getEntity() instanceof ServerPlayer attacker && attacker != entity
+            && StorageService.storage(attacker).godKill()) {
+            entity.setAbsorptionAmount(0);
+            entity.setHealth(0.001F);
+        }
+        return true;
     }
 
     /** 范围击杀、饱食、清负面。由服务端 tick 事件每 tick 调一次, 自己遍历在线玩家。 */
@@ -74,6 +94,7 @@ public final class GodHandler {
     private static void doTick(ServerPlayer player) {
         PlayerStorage s = StorageService.storage(player);
 
+        syncLuck(player, s.godLuck());
         if (s.godFood()) {
             player.getFoodData().setFoodLevel(20);
             player.getFoodData().setSaturation(20.0F);
@@ -100,7 +121,7 @@ public final class GodHandler {
         if (!player.isAlive() || player.isSpectator()) return;
         if (player.tickCount % AURA_SCAN_INTERVAL != 0) return;
 
-        List<LivingEntity> targets = player.level()
+        List<LivingEntity> targets = player.level
             .getEntitiesOfClass(
                 LivingEntity.class,
                 player.getBoundingBox().inflate(radius),
@@ -108,7 +129,7 @@ public final class GodHandler {
         if (targets.isEmpty()) return;
 
         double radiusSq = (double) radius * radius;
-        DamageSource source = player.damageSources().playerAttack(player);
+        DamageSource source = DamageSource.playerAttack(player);
         for (LivingEntity mob : targets) {
             // 上面查的是方盒, 这里再按球形裁一次, 免得对角线上够到 17 格外的怪
             if (mob.distanceToSqr(player) > radiusSq) continue;

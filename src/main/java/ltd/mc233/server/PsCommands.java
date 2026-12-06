@@ -12,11 +12,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.ItemStack;
 
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.command.v1.CommandRegistrationCallback;
 
 import ltd.mc233.core.StorageService;
 import ltd.mc233.data.PlayerStorage;
@@ -27,7 +28,7 @@ public final class PsCommands {
     private PsCommands() {}
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+        CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) -> {
             registerStorage(dispatcher);
             registerPlayerCommands(dispatcher);
         });
@@ -135,7 +136,7 @@ public final class PsCommands {
 
         DAMAGE("damage", PlayerStorage.GOD_DAMAGE, "免伤"),
         KILL("kill", PlayerStorage.GOD_KILL, "攻击必杀"),
-        LUCK("luck", PlayerStorage.GOD_LUCK, "稀有装备加成"),
+        LUCK("luck", PlayerStorage.GOD_LUCK, "幸运加成"),
         AURA("aura", PlayerStorage.GOD_AURA, "范围击杀"),
         FOOD("food", PlayerStorage.GOD_FOOD, "常驻饱食"),
         CLEAN("clean", PlayerStorage.GOD_CLEAN, "自动清负面");
@@ -195,7 +196,7 @@ public final class PsCommands {
      */
     private static int fly(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
-        Abilities a = p.getAbilities();
+        Abilities a = p.abilities;
         a.mayfly = !a.mayfly;
         if (!a.mayfly) a.flying = false;
         p.onUpdateAbilities();
@@ -206,7 +207,7 @@ public final class PsCommands {
     private static int flySpeed(CommandSourceStack src, float mult)
         throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
-        p.getAbilities().setFlyingSpeed(0.05F * mult); // 0.05 是原版默认飞行速度
+        p.abilities.setFlyingSpeed(0.05F * mult); // 0.05 是原版默认飞行速度
         p.onUpdateAbilities();
         msg(src, "飞行速度: " + mult + " 倍", ChatFormatting.GREEN);
         return 1;
@@ -248,9 +249,9 @@ public final class PsCommands {
     private static int repairAll(CommandSourceStack src) throws CommandSyntaxException {
         ServerPlayer p = src.getPlayerOrException();
         int count = 0;
-        for (ItemStack st : p.getInventory().items) count += repairOne(st);
-        for (ItemStack st : p.getInventory().armor) count += repairOne(st);
-        for (ItemStack st : p.getInventory().offhand) count += repairOne(st);
+        for (ItemStack st : p.inventory.items) count += repairOne(st);
+        for (ItemStack st : p.inventory.armor) count += repairOne(st);
+        for (ItemStack st : p.inventory.offhand) count += repairOne(st);
         p.inventoryMenu.broadcastChanges();
         msg(src, "已修复 " + count + " 件装备", ChatFormatting.GREEN);
         return count;
@@ -306,9 +307,9 @@ public final class PsCommands {
      * 直接发系统消息不受那条规则影响。玩家自己把聊天设成"隐藏"是另一回事, 那是他自己的选择。
      */
     private static void msg(CommandSourceStack src, String text, ChatFormatting color) {
-        Component c = Component.literal(text).withStyle(color);
-        ServerPlayer p = src.getPlayer();
-        if (p != null) p.sendSystemMessage(c);
-        else src.sendSuccess(() -> c, false); // 兜底: 理论上走不到, 这几条指令都要求有玩家实体
+        Component c = new TextComponent(text).withStyle(color);
+        ServerPlayer p = src.getEntity() instanceof ServerPlayer player ? player : null;
+        if (p != null) p.displayClientMessage(c, false);
+        else src.sendSuccess(c, false); // 兜底: 理论上走不到, 这几条指令都要求有玩家实体
     }
 }

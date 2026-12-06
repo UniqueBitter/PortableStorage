@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "ltd.mc233.mixin",
-  "compatibilityLevel": "JAVA_17",
-  "mixins": ["MiningProgressMixin", "MiningToolMixin"],
+  "compatibilityLevel": "JAVA_8",
+  "mixins": ["MiningProgressMixin", "MiningToolMixin", "GodDamageMixin"],
   "injectors": {"defaultRequire": 1}
 }

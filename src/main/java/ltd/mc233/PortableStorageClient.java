@@ -7,7 +7,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.MenuScreens;
+import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -46,7 +46,7 @@ public final class PortableStorageClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(MAGNET);
         KeyBindingHelper.registerKeyBinding(DEPOSIT_ALL);
 
-        MenuScreens.register(PortableStorage.STORAGE_MENU, PortableStorageScreen::new);
+        ScreenRegistry.register(PortableStorage.STORAGE_MENU, PortableStorageScreen::new);
         PsClientNetwork.registerReceivers();
         ltd.mc233.client.ItemGlowRenderer.register();
 
@@ -91,7 +91,7 @@ public final class PortableStorageClient implements ClientModInitializer {
         // Block 上这个三参的 —— 差别仅在极个别方块上, 不值得为它写一套自己的判定。
         ItemStack wanted = state.getBlock().getCloneItemStack(mc.level, pos, state);
         if (wanted.isEmpty()) return;
-        if (mc.player.getInventory().findSlotMatchingItem(wanted) != -1) return; // 背包里有 → 交给原版
+        if (mc.player.inventory.findSlotMatchingItem(wanted) != -1) return; // 背包里有 → 交给原版
 
         PsClientNetwork.toServer(new PickFromStorageMsg(wanted));
     }

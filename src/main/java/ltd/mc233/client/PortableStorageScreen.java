@@ -6,24 +6,29 @@ import java.util.List;
 
 import org.lwjgl.glfw.GLFW;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
-import ltd.mc233.PortableStorage;
 import ltd.mc233.PsConfig;
 import ltd.mc233.menu.PortableStorageMenu;
 import ltd.mc233.net.LockSlotMsg;
 import ltd.mc233.net.PageResultMsg;
 import ltd.mc233.net.QueryPageMsg;
 import ltd.mc233.net.StorageActionMsg;
+import ltd.mc233.net.StorageDeleteMsg;
 import ltd.mc233.net.TabActionMsg;
 
 /**
@@ -46,6 +51,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     private static final int MAX_TABS = 15;
     private static final int RENAME_W = 140;
     private static final int RENAME_H = 20;
+    private static final int DELETE_W = 178;
+    private static final int DELETE_H = 73;
 
     // ===== 面板尺寸 =====
     // 界面整体是画出来的, 不贴图 —— 像 AE 终端那样: 面板 + 一格格画的槽位 + 面板内的滚动条。
@@ -96,6 +103,13 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     private IconButton dirBtn;
     private IconButton searchBtn;
     private IconButton restockBtn;
+    private IconButton trashBtn;
+
+    private record DeleteTarget(long id, long count, Component name) {}
+
+    private boolean pickingDeleteTarget;
+    private DeleteTarget deleteTarget;
+    private List<Button> deleteChoices = List.of();
 
     private boolean draggingBar;
     /** Shift+左键在仓库里划过 = 批量取出: 取过的格先空着, 松手才统一重排。 */
@@ -130,24 +144,24 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         super.init();
 
         // 搜索框在顶栏右侧(AE 终端就是这个位置), 左边留给标题
-        this.search = new EditBox(this.font, this.leftPos + 99, this.topPos + 7, PANEL_W - 108, 10, Component.empty());
+        this.search = new EditBox(this.font, this.leftPos + 99, this.topPos + 7, PANEL_W - 108, 10, TextComponent.EMPTY);
         this.search.setBordered(false);
         this.search.setMaxLength(64);
         this.search.setValue(this.keyword);
         this.search.setResponder(s -> this.lastTypeMs = System.currentTimeMillis());
-        addRenderableWidget(this.search);
-        if (PsConfig.autoFocusSearch()) setInitialFocus(this.search);
+        addButton(this.search);
+        if (PsConfig.autoFocusSearch()) focusSearch(true);
 
         int bx = this.leftPos - BTN_W - 2; // 一列悬浮按钮贴在面板左外缘
         int by = this.topPos + 4;
 
-        this.stackBtn = addRenderableWidget(
+        this.stackBtn = addButton(
             new IconButton(bx, by, BTN_W, 0, () -> sendGridAction(
                 stackMode ? StorageActionMsg.QUICK_STACK : StorageActionMsg.QUICK_DEPOSIT_ALL,
                 0L)));
         this.stackBtn.tip = () -> (stackMode ? "匹配已有物品" : "全部收纳") + "\n左键收纳, 右键切换模式";
 
-        this.sortByBtn = addRenderableWidget(new IconButton(bx, by + BTN_GAP, BTN_W, sortByIcon(), () -> {
+        this.sortByBtn = addButton(new IconButton(bx, by + BTN_GAP, BTN_W, sortByIcon(), () -> {
             this.sortBy = (this.sortBy + 1) % 4;
             updateButtons();
             requestWindow(0);
@@ -160,26 +174,34 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
                 default -> "名字";
             };
 
-        this.dirBtn = addRenderableWidget(new IconButton(bx, by + BTN_GAP * 2, BTN_W, dirIcon(), () -> {
+        this.dirBtn = addButton(new IconButton(bx, by + BTN_GAP * 2, BTN_W, dirIcon(), () -> {
             this.sortDesc = !this.sortDesc;
             updateButtons();
             requestWindow(0);
         }));
         this.dirBtn.tip = () -> this.sortDesc ? "降序" : "升序";
 
-        this.searchBtn = addRenderableWidget(new IconButton(bx, by + BTN_GAP * 3, BTN_W, searchIcon(), () -> {
+        this.searchBtn = addButton(new IconButton(bx, by + BTN_GAP * 3, BTN_W, searchIcon(), () -> {
             PsConfig.setAutoFocusSearch(!PsConfig.autoFocusSearch()); // 立刻写回配置文件, 重启仍记住
-            setFocused(PsConfig.autoFocusSearch() ? this.search : null);
+            focusSearch(PsConfig.autoFocusSearch());
             updateButtons();
         }));
         this.searchBtn.tip = () -> PsConfig.autoFocusSearch() ? "自动聚焦: 开" : "自动聚焦: 关";
 
-        this.restockBtn = addRenderableWidget(new IconButton(bx, by + BTN_GAP * 4, BTN_W, restockIcon(), () -> {
+        this.restockBtn = addButton(new IconButton(bx, by + BTN_GAP * 4, BTN_W, restockIcon(), () -> {
             this.restockOn = !this.restockOn; // 乐观更新, 服务端回包会确认
             updateButtons();
             PsClientNetwork.toServer(new ltd.mc233.net.PsActionMsg(ltd.mc233.net.PsActionMsg.TOGGLE_RESTOCK));
         }));
         this.restockBtn.tip = () -> this.restockOn ? "自动补货: 开(只补中键锁定的格)" : "自动补货: 关";
+
+        this.trashBtn = addButton(new IconButton(bx, by + BTN_GAP * 5, BTN_W, IconButton.TRASH,
+            () -> setPickingDeleteTarget(!this.pickingDeleteTarget)));
+        this.trashBtn.active = ClientPlayNetworking.canSend(StorageDeleteMsg.CHANNEL);
+        this.trashBtn.tip = () -> !this.trashBtn.active ? "服务端还不支持仓库删除"
+            : this.pickingDeleteTarget ? "取消删除模式" : "删除物品\n点击后，选择要删除的仓库物品";
+        setPickingDeleteTarget(this.pickingDeleteTarget && this.trashBtn.active);
+        if (this.deleteTarget != null) buildDeleteChoices();
 
         requestWindow(0);
     }
@@ -240,8 +262,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     }
 
     @Override
-    protected void containerTick() {
-        super.containerTick();
+    public void tick() {
+        super.tick();
 
         // 拖动批量取出期间冻结刷新: 取过的格保持空着, 松手后统一重排
         if (!this.draggingWithdraw) {
@@ -287,6 +309,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
         this.countLabels = new String[this.counts.length];
         for (int i = 0; i < this.counts.length; i++) this.countLabels[i] = abbrev(this.counts[i]);
+        if (!this.draggingBar && this.rowOffset > maxRowOffset()) requestWindow(maxRowOffset());
     }
 
     private void sendGridAction(int action, long id) {
@@ -296,19 +319,23 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     // ===== 渲染 =====
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
+    public void render(PoseStack g, int mouseX, int mouseY, float partialTick) {
+        renderBackground(g);
         super.render(g, mouseX, mouseY, partialTick);
 
         drawTabs(g);
+        if (this.deleteTarget != null) {
+            drawDeletePopup(g, mouseX, mouseY, partialTick);
+            return;
+        }
         if (this.renamingTab >= 1 && this.renameField != null) drawRenamePopup(g, mouseX, mouseY, partialTick);
 
         String tip = buttonTip(mouseX, mouseY);
         if (tip == null) tip = tabTip(mouseX, mouseY);
         if (tip != null) {
             List<Component> lines = new ArrayList<>();
-            for (String line : tip.split("\n")) lines.add(Component.literal(line));
-            g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+            for (String line : tip.split("\n")) lines.add(new TextComponent(line));
+            renderComponentTooltip(g, lines, mouseX, mouseY);
         } else {
             drawHoveredStorageTooltip(g, mouseX, mouseY);
             renderTooltip(g, mouseX, mouseY); // 背包那 36 格的原版 tooltip
@@ -316,7 +343,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     }
 
     @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack g, float partialTick, int mouseX, int mouseY) {
         int l = this.leftPos;
         int t = this.topPos;
 
@@ -332,40 +359,40 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         for (Slot s : this.menu.slots) drawSlot(g, l + s.x, t + s.y);
 
         // 搜索框: 原版那种"凹进去"的输入框(EditBox 自带边框已关)
-        g.fill(l + 96, t + 4, l + PANEL_W - 7, t + 17, SLOT_DARK);
-        g.fill(l + 97, t + 5, l + PANEL_W - 8, t + 16, 0xFF000000);
+        fill(g, l + 96, t + 4, l + PANEL_W - 7, t + 17, SLOT_DARK);
+        fill(g, l + 97, t + 5, l + PANEL_W - 8, t + 16, 0xFF000000);
 
         drawScrollBar(g, l, t);
     }
 
     /** 原版风格的面板: 主体浅灰 + 左上高光 + 右下阴影。 */
-    private static void drawPanel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, PANEL_FACE);
-        g.fill(x, y, x + w, y + 1, PANEL_LIGHT); // 上
-        g.fill(x, y, x + 1, y + h, PANEL_LIGHT); // 左
-        g.fill(x + w - 1, y + 1, x + w, y + h, PANEL_SHADOW); // 右
-        g.fill(x + 1, y + h - 1, x + w, y + h, PANEL_SHADOW); // 下
+    private static void drawPanel(PoseStack g, int x, int y, int w, int h) {
+        fill(g, x, y, x + w, y + h, PANEL_FACE);
+        fill(g, x, y, x + w, y + 1, PANEL_LIGHT); // 上
+        fill(g, x, y, x + 1, y + h, PANEL_LIGHT); // 左
+        fill(g, x + w - 1, y + 1, x + w, y + h, PANEL_SHADOW); // 右
+        fill(g, x + 1, y + h - 1, x + w, y + h, PANEL_SHADOW); // 下
     }
 
     /**
      * 原版风格的物品格。传进来的 (x,y) 是<b>物品</b>那 16×16 的左上角, 边框往外扩 1px ——
      * 和原版 Slot 坐标的含义一致, 所以直接拿 Slot.x/y 调用就能对齐。
      */
-    private static void drawSlot(GuiGraphics g, int x, int y) {
-        g.fill(x - 1, y - 1, x + 17, y + 17, SLOT_DARK); // 上/左深边
-        g.fill(x, y, x + 17, y + 17, PANEL_LIGHT); // 下/右白边
-        g.fill(x, y, x + 16, y + 16, SLOT_FACE); // 格内
+    private static void drawSlot(PoseStack g, int x, int y) {
+        fill(g, x - 1, y - 1, x + 17, y + 17, SLOT_DARK); // 上/左深边
+        fill(g, x, y, x + 17, y + 17, PANEL_LIGHT); // 下/右白边
+        fill(g, x, y, x + 16, y + 16, SLOT_FACE); // 格内
     }
 
-    private void drawScrollBar(GuiGraphics g, int l, int t) {
+    private void drawScrollBar(PoseStack g, int l, int t) {
         int barX = l + BAR_X;
         int barTop = t + GRID_Y;
         int barH = VIS_ROWS * SLOT;
 
         // 槽: 和物品格一样内凹
-        g.fill(barX - 1, barTop - 1, barX + BAR_W - 1, barTop + barH - 1, SLOT_DARK);
-        g.fill(barX, barTop, barX + BAR_W - 1, barTop + barH - 1, PANEL_LIGHT);
-        g.fill(barX, barTop, barX + BAR_W - 2, barTop + barH - 2, SLOT_DARK);
+        fill(g, barX - 1, barTop - 1, barX + BAR_W - 1, barTop + barH - 1, SLOT_DARK);
+        fill(g, barX, barTop, barX + BAR_W - 1, barTop + barH - 1, PANEL_LIGHT);
+        fill(g, barX, barTop, barX + BAR_W - 2, barTop + barH - 2, SLOT_DARK);
 
         // 滑块: 凸起的小方块。拖动中用客户端预测行画 → 跟手, 不被异步回包拽回去。
         int maxRow = maxRowOffset();
@@ -373,52 +400,55 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         int knobH = 15;
         int knobY = barTop + (maxRow == 0 ? 0 : (int) ((barH - knobH - 2) * (shownRow / (double) maxRow)));
         int knobW = BAR_W - 2;
-        g.fill(barX, knobY, barX + knobW, knobY + knobH, PANEL_FACE);
-        g.fill(barX, knobY, barX + knobW, knobY + 1, PANEL_LIGHT);
-        g.fill(barX, knobY, barX + 1, knobY + knobH, PANEL_LIGHT);
-        g.fill(barX + knobW - 1, knobY, barX + knobW, knobY + knobH, PANEL_SHADOW);
-        g.fill(barX, knobY + knobH - 1, barX + knobW, knobY + knobH, PANEL_SHADOW);
+        fill(g, barX, knobY, barX + knobW, knobY + knobH, PANEL_FACE);
+        fill(g, barX, knobY, barX + knobW, knobY + 1, PANEL_LIGHT);
+        fill(g, barX, knobY, barX + 1, knobY + knobH, PANEL_LIGHT);
+        fill(g, barX + knobW - 1, knobY, barX + knobW, knobY + knobH, PANEL_SHADOW);
+        fill(g, barX, knobY + knobH - 1, barX + knobW, knobY + knobH, PANEL_SHADOW);
     }
 
     /** 注意: 这里的坐标是界面内的相对坐标(外层已经平移到 leftPos/topPos)。 */
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(this.font, "随身仓库", GRID_X, 6, LABEL_COLOR, false);
+    protected void renderLabels(PoseStack g, int mouseX, int mouseY) {
+        this.font.draw(g, "随身仓库", GRID_X, 6, LABEL_COLOR);
         // 条目数, 放在仓库网格与玩家背包之间那条空隙里(原版"物品栏"那行的位置)
-        g.drawString(this.font, "共 " + this.total + " 种", GRID_X, 128, LABEL_COLOR, false);
+        this.font.draw(g, this.pickingDeleteTarget ? "选择要删除的仓库物品" : "共 " + this.total + " 种",
+            GRID_X, 128, this.pickingDeleteTarget ? 0x8C2626 : LABEL_COLOR);
 
         int n = Math.min(this.ids.length, VIS_ROWS * COLS);
+        int deleteHover = this.pickingDeleteTarget ? gridIndexAt(mouseX, mouseY) : -1;
         for (int i = 0; i < n; i++) {
             ItemStack stack = this.protos[i];
             if (stack == null || stack.isEmpty()) continue;
             int x = GRID_X + (i % COLS) * SLOT;
             int y = GRID_Y + (i / COLS) * SLOT;
-            g.renderItem(stack, x, y);
-            g.renderItemDecorations(this.font, stack, x, y, this.countLabels[i]);
+            if (i == deleteHover) fill(g, x, y, x + 16, y + 16, 0x78B53636);
+            itemRenderer.renderAndDecorateItem(stack, x, y);
+            itemRenderer.renderGuiItemDecorations(this.font, stack, x, y, this.countLabels[i]);
         }
 
         // 锁定标记画在最后, 盖在物品图标之上
         for (Slot s : this.menu.slots) {
-            if ((this.lockMask & (1L << s.getContainerSlot())) != 0) drawLockMarker(g, s.x, s.y);
+            if ((this.lockMask & (1L << PortableStorageMenu.inventoryIndex(s))) != 0) drawLockMarker(g, s.x, s.y);
         }
     }
 
     /** 锁定标记: 整格淡金高亮 + 右上角小挂锁, 在任何物品上都读得清。 */
-    private void drawLockMarker(GuiGraphics g, int x, int y) {
+    private void drawLockMarker(PoseStack g, int x, int y) {
         final int gold = 0xFFFFD24D;
         final int dark = 0xFF231A00;
-        g.fill(x, y, x + 16, y + 16, 0x33FFD24D);
-        g.fill(x + 8, y, x + 16, y + 9, 0xC8202020); // 徽标深色底
+        fill(g, x, y, x + 16, y + 16, 0x33FFD24D);
+        fill(g, x + 8, y, x + 16, y + 9, 0xC8202020); // 徽标深色底
         int bx = x + 9;
         int by = y + 1;
-        g.fill(bx + 1, by, bx + 5, by + 1, gold); // 锁环顶
-        g.fill(bx + 1, by, bx + 2, by + 4, gold); // 锁环左
-        g.fill(bx + 4, by, bx + 5, by + 4, gold); // 锁环右
-        g.fill(bx, by + 3, bx + 6, by + 8, gold); // 锁体
-        g.fill(bx + 2, by + 5, bx + 4, by + 7, dark); // 锁孔
+        fill(g, bx + 1, by, bx + 5, by + 1, gold); // 锁环顶
+        fill(g, bx + 1, by, bx + 2, by + 4, gold); // 锁环左
+        fill(g, bx + 4, by, bx + 5, by + 4, gold); // 锁环右
+        fill(g, bx, by + 3, bx + 6, by + 8, gold); // 锁体
+        fill(g, bx + 2, by + 5, bx + 4, by + 7, dark); // 锁孔
     }
 
-    private void drawHoveredStorageTooltip(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawHoveredStorageTooltip(PoseStack g, int mouseX, int mouseY) {
         int idx = gridIndexAt(mouseX, mouseY);
         if (idx < 0 || idx >= Math.min(this.ids.length, VIS_ROWS * COLS)) return;
         ItemStack stack = this.protos[idx];
@@ -427,22 +457,73 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
             stack.getTooltipLines(
                 this.minecraft.player,
                 this.minecraft.options.advancedItemTooltips ? TooltipFlag.Default.ADVANCED : TooltipFlag.Default.NORMAL));
-        lines.add(Component.literal("§7数量: " + this.counts[idx]));
-        g.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+        lines.add(new TextComponent("§7数量: " + this.counts[idx]));
+        renderComponentTooltip(g, lines, mouseX, mouseY);
     }
 
-    private void drawRenamePopup(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    private void drawRenamePopup(PoseStack g, int mouseX, int mouseY, float partialTick) {
         int px = this.renameX;
         int py = this.renameY;
-        g.fill(px - 4, py - 15, px + RENAME_W + 4, py + RENAME_H + 4, 0xF01A1A1A);
-        g.fill(px - 4, py - 15, px + RENAME_W + 4, py - 14, 0xFF5A5A5A);
-        g.fill(px - 4, py + RENAME_H + 3, px + RENAME_W + 4, py + RENAME_H + 4, 0xFF5A5A5A);
+        fill(g, px - 4, py - 15, px + RENAME_W + 4, py + RENAME_H + 4, 0xF01A1A1A);
+        fill(g, px - 4, py - 15, px + RENAME_W + 4, py - 14, 0xFF5A5A5A);
+        fill(g, px - 4, py + RENAME_H + 3, px + RENAME_W + 4, py + RENAME_H + 4, 0xFF5A5A5A);
         String title = this.reorderMode ? ("输入新序号 1-" + this.tabIds.length + "  §7回车确定 / Esc 取消")
             : "重命名标签  §7回车确定 / Esc 取消";
-        g.drawString(this.font, title, px, py - 12, 0xFFFFFF, false);
-        g.fill(px, py, px + RENAME_W, py + RENAME_H, 0xFF000000);
-        g.fill(px + 1, py + 1, px + RENAME_W - 1, py + RENAME_H - 1, 0xFF2B2B2B);
+        this.font.draw(g, title, px, py - 12, 0xFFFFFF);
+        fill(g, px, py, px + RENAME_W, py + RENAME_H, 0xFF000000);
+        fill(g, px + 1, py + 1, px + RENAME_W - 1, py + RENAME_H - 1, 0xFF2B2B2B);
         this.renameField.render(g, mouseX, mouseY, partialTick);
+    }
+
+    // ===== 仓库删除 =====
+
+    private void setPickingDeleteTarget(boolean active) {
+        this.pickingDeleteTarget = active;
+        if (this.trashBtn != null) this.trashBtn.tint = active ? 0xFF922B2B : IconButton.ICON;
+    }
+
+    private void openDeletePopup(int index) {
+        if (index >= this.ids.length || this.counts[index] <= 0 || this.protos[index].isEmpty()) return;
+        this.deleteTarget = new DeleteTarget(this.ids[index], this.counts[index], this.protos[index].getHoverName());
+        setPickingDeleteTarget(false);
+        focusSearch(false);
+        buildDeleteChoices();
+    }
+
+    private void buildDeleteChoices() {
+        int x = (this.width - DELETE_W) / 2;
+        int y = (this.height - DELETE_H) / 2 + 49;
+        Button one = new Button(x + 6, y, 54, 18, new TextComponent("删除 1 个"), b -> confirmDelete(1));
+        Button all = new Button(x + 64, y, 58, 18, new TextComponent("删除全部"), b -> confirmDelete(this.deleteTarget.count()));
+        all.active = this.deleteTarget.count() > 1;
+        Button cancel = new Button(x + 126, y, 46, 18, new TextComponent("取消"), b -> closeDeletePopup());
+        this.deleteChoices = List.of(one, all, cancel);
+    }
+
+    private void drawDeletePopup(PoseStack g, int mouseX, int mouseY, float partialTick) {
+        int x = (this.width - DELETE_W) / 2;
+        int y = (this.height - DELETE_H) / 2;
+        fill(g, 0, 0, this.width, this.height, 0x88000000);
+        drawPanel(g, x, y, DELETE_W, DELETE_H);
+        drawCenteredString(g, this.font, "确认删除", this.width / 2, y + 8, 0x8C2626);
+        String name = this.font.plainSubstrByWidth(this.deleteTarget.name().getString(), DELETE_W - 16);
+        drawCenteredString(g, this.font, name, this.width / 2, y + 21, LABEL_COLOR);
+        drawCenteredString(g, this.font, "仓库数量 " + this.deleteTarget.count(), this.width / 2, y + 34, LABEL_COLOR);
+        for (Button choice : this.deleteChoices) choice.render(g, mouseX, mouseY, partialTick);
+    }
+
+    private void confirmDelete(long amount) {
+        DeleteTarget target = this.deleteTarget;
+        closeDeletePopup();
+        if (!ClientPlayNetworking.canSend(StorageDeleteMsg.CHANNEL)) return;
+        var buf = PacketByteBufs.create();
+        new StorageDeleteMsg(this.menu.containerId, target.id(), target.count(), amount).encode(buf);
+        ClientPlayNetworking.send(StorageDeleteMsg.CHANNEL, buf);
+    }
+
+    private void closeDeletePopup() {
+        this.deleteTarget = null;
+        this.deleteChoices = List.of();
     }
 
     // ===== 标签列 =====
@@ -455,7 +536,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         return this.tabIds.length < MAX_TABS;
     }
 
-    private void drawTabs(GuiGraphics g) {
+    private void drawTabs(PoseStack g) {
         int x = tabColX();
         int y = this.topPos + 4;
         for (int i = 0; i < this.tabOrder.length; i++) {
@@ -468,24 +549,24 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         if (hasPlusButton()) drawTabButton(g, x, y, "+", false, false);
     }
 
-    private void drawTabButton(GuiGraphics g, int x, int y, String label, boolean active, boolean gridIcon) {
+    private void drawTabButton(PoseStack g, int x, int y, String label, boolean active, boolean gridIcon) {
         int w = TAB_SZ;
         int h = TAB_SZ;
         // 选中的标签用亮面, 未选的用暗一档的格子灰 —— 靠明暗区分, 不靠颜色
-        g.fill(x, y, x + w, y + h, active ? IconButton.ACTIVE : IconButton.FILL);
-        g.fill(x, y, x + w, y + 1, IconButton.LIGHT);
-        g.fill(x, y, x + 1, y + h, IconButton.LIGHT);
-        g.fill(x, y + h - 1, x + w, y + h, IconButton.DARK);
-        g.fill(x + w - 1, y, x + w, y + h, IconButton.DARK);
+        fill(g, x, y, x + w, y + h, active ? IconButton.ACTIVE : IconButton.FILL);
+        fill(g, x, y, x + w, y + 1, IconButton.LIGHT);
+        fill(g, x, y, x + 1, y + h, IconButton.LIGHT);
+        fill(g, x, y + h - 1, x + w, y + h, IconButton.DARK);
+        fill(g, x + w - 1, y, x + w, y + h, IconButton.DARK);
 
         if (gridIcon) { // "全部" = 2×2 小方格
-            g.fill(x + 2, y + 2, x + 5, y + 5, IconButton.DARK);
-            g.fill(x + 6, y + 2, x + 9, y + 5, IconButton.DARK);
-            g.fill(x + 2, y + 6, x + 5, y + 9, IconButton.DARK);
-            g.fill(x + 6, y + 6, x + 9, y + 9, IconButton.DARK);
+            fill(g, x + 2, y + 2, x + 5, y + 5, IconButton.DARK);
+            fill(g, x + 6, y + 2, x + 9, y + 5, IconButton.DARK);
+            fill(g, x + 2, y + 6, x + 5, y + 9, IconButton.DARK);
+            fill(g, x + 6, y + 6, x + 9, y + 9, IconButton.DARK);
         } else {
             int tw = this.font.width(label);
-            g.drawString(this.font, label, x + (w - tw) / 2 + 1, y + 2, LABEL_COLOR, false);
+            this.font.draw(g, label, x + (w - tw) / 2 + 1, y + 2, LABEL_COLOR);
         }
     }
 
@@ -530,7 +611,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     private String buttonTip(int mx, int my) {
         for (IconButton b : new IconButton[] { this.stackBtn, this.sortByBtn, this.dirBtn, this.searchBtn,
-            this.restockBtn }) {
+            this.restockBtn, this.trashBtn }) {
             if (b != null && b.tip != null && b.isOver(mx, my)) return b.tip.get();
         }
         return null;
@@ -558,12 +639,43 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         return row * COLS + col;
     }
 
+    private void focusSearch(boolean focused) {
+        this.search.setFocus(focused);
+        setFocused(focused ? this.search : null);
+    }
+
+    private boolean inSearchBox(double mx, double my) {
+        return mx >= this.leftPos + 96 && mx < this.leftPos + PANEL_W - 7
+            && my >= this.topPos + 4 && my < this.topPos + 17;
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (this.deleteTarget != null) {
+            for (Button choice : this.deleteChoices) {
+                if (choice.mouseClicked(mx, my, button)) break;
+            }
+            return true;
+        }
+
         // 改名框开着时: 框内点击交给它, 框外点击=确认并关闭
         if (this.renamingTab >= 1) {
             if (inRenameBox(mx, my)) return this.renameField.mouseClicked(mx, my, button);
             endRename(true);
+            return true;
+        }
+
+        boolean searchHit = inSearchBox(mx, my);
+        if (this.search.isFocused() && !searchHit) focusSearch(false);
+        if (button == 0 && searchHit) {
+            super.mouseClicked(mx, my, button);
+            focusSearch(true);
+            return true;
+        }
+
+        int deleteIndex = gridIndexAt(mx, my);
+        if (this.pickingDeleteTarget && deleteIndex >= 0) {
+            if (button == 0) openDeletePopup(deleteIndex);
             return true;
         }
 
@@ -584,7 +696,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         if (button == 2) {
             Slot s = slotUnderMouse(mx, my);
             if (s != null) {
-                int slot = s.getContainerSlot();
+                int slot = PortableStorageMenu.inventoryIndex(s);
                 if (slot >= 0 && slot < 64) {
                     this.lockMask ^= 1L << slot;
                     this.lockMaskTouchedMs = System.currentTimeMillis();
@@ -605,7 +717,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
         int idx = gridIndexAt(mx, my);
         if (idx < 0) return handled;
         boolean onItem = idx < this.ids.length;
-        ItemStack carried = this.menu.getCarried();
+        ItemStack carried = minecraft.player.inventory.getCarried();
 
         // 右键仓库物品: 始终"取一个到光标"(可连点累加同种), 不因手上有东西改成存回
         if (button == 1 && onItem) {
@@ -638,7 +750,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
             return true;
         }
         int tid = this.tabOrder[hit];
-        boolean holding = !this.menu.getCarried().isEmpty();
+        boolean holding = !minecraft.player.inventory.getCarried().isEmpty();
 
         if (button == 2) { // 中键: 输入序号改排序
             if (tid >= 1) openTabInput(tid, true, String.valueOf(hit), 2);
@@ -701,6 +813,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (this.deleteTarget != null) return true;
         if (this.draggingBar) {
             scrollToMouse(my);
             return true;
@@ -715,6 +828,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        if (this.deleteTarget != null) return true;
         if (button == 0) {
             // 松手补一发最终位置(拖动中因节流可能没请求到位)
             if (this.draggingBar && this.dragRow >= 0 && this.dragRow != this.rowOffset) requestWindow(this.dragRow);
@@ -726,12 +840,13 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mx, double my, double scrollY) {
+        if (this.deleteTarget != null) return true;
         if (scrollY != 0) {
             requestWindow(this.rowOffset + (scrollY > 0 ? -1 : 1));
             return true;
         }
-        return super.mouseScrolled(mx, my, scrollX, scrollY);
+        return super.mouseScrolled(mx, my, scrollY);
     }
 
     private void scrollToMouse(double my) {
@@ -761,6 +876,14 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (this.deleteTarget != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) closeDeletePopup();
+            return true;
+        }
+        if (this.pickingDeleteTarget && key == GLFW.GLFW_KEY_ESCAPE) {
+            setPickingDeleteTarget(false);
+            return true;
+        }
         if (this.renamingTab >= 1) {
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) endRename(true);
             else if (key == GLFW.GLFW_KEY_ESCAPE) endRename(false);
@@ -773,14 +896,9 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
             requestWindow(0);
             return true;
         }
-        // 背包键(默认 E)在这个界面里有两种含义, 按"搜索框里有没有字"来分:
-        // - 已经在搜索(框里有字): 这一下是想打字, 吞掉, 字符由随后的 charTyped 送进输入框。
-        //   否则搜"egg"打到 e 界面就没了。
-        // - 搜索框是空的(刚开界面还没打字): 按原版习惯再按一次关掉界面。
-        //   注意搜索框默认是聚焦的, 所以不能只看聚焦状态 —— 那样永远关不掉。
+        // 搜索框有焦点时，字符由 charTyped 写入，不能让背包键先关闭界面。
         if (this.minecraft.options.keyInventory.matches(key, scan)) {
-            if (this.search != null && this.search.isFocused() && !this.search.getValue().isEmpty()) return true;
-            onClose();
+            if (!this.search.isFocused()) onClose();
             return true;
         }
         return super.keyPressed(key, scan, mods);
@@ -788,6 +906,7 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
 
     @Override
     public boolean charTyped(char c, int mods) {
+        if (this.deleteTarget != null) return true;
         if (this.renamingTab >= 1) {
             if (this.reorderMode && !Character.isDigit(c)) return true; // 序号只收数字
             return this.renameField.charTyped(c, mods);
@@ -808,11 +927,11 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
             this.renameY + 6,
             RENAME_W - 6,
             RENAME_H - 6,
-            Component.empty());
+            TextComponent.EMPTY);
         this.renameField.setBordered(false); // 用上面自绘的面板, 免得双框
         this.renameField.setMaxLength(maxLen);
         this.renameField.setValue(initial);
-        this.renameField.setFocused(true);
+        this.renameField.setFocus(true);
     }
 
     private void endRename(boolean save) {

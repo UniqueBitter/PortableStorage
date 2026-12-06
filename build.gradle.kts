@@ -1,5 +1,6 @@
 plugins {
     id("java")
+    id("xyz.wagyourtail.jvmdowngrader") version "1.3.5"
     id("fabric-loom") version "1.17.20"
 }
 
@@ -10,9 +11,9 @@ val modGroup: String by project
 group = modGroup
 version = modVersion
 // 产物名带上 loader —— 1.20.1-forge 那个分支产出同名 jar, 扔进同一个 mods 目录会认不出来
-base.archivesName = "PortableStorage-fabric"
+base.archivesName = "PortableStorage-1.16.5-fabric"
 
-// 1.20.2 跑在 Java 17 上, 产物也必须是 17 字节码
+// 使用 Java 17 编译，发布包转换为 Java 8 字节码。
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 repositories {
@@ -26,7 +27,6 @@ repositories {
 }
 
 loom {
-    accessWidenerPath.set(file("src/main/resources/portablestorage.accesswidener"))
     runs {
         // 刻意**不**用 run/client、run/server: 那是 1.20.1-forge 分支的开发世界, 而 run/ 是
         // 各分支共用的(不进 git)。同一个目录被两个 MC 版本轮流开, 世界会被高版本单向升级,
@@ -72,16 +72,16 @@ dependencies {
 
     // 拼音模糊匹配引擎。include = 打进产物的嵌套 jar, 运行时由 Loader 加载, 玩家无需另装。
     //
-    // 必须排除它传递依赖的 fastutil: Minecraft 自己就带一份(8.5.12), 而 PinIn 拖来的是旧版,
+    // 必须排除它传递依赖的 fastutil: Minecraft 自己就带一份(8.2.1), 而 PinIn 拖来的是旧版,
     // 一旦进了运行时类路径就会盖掉 MC 那份, 启动即 NoSuchMethodError(Int2ObjectMap.computeIfAbsent)。
     implementation("com.github.Towdium:PinIn:1.6.0") { exclude(group = "it.unimi.dsi") }
     include("com.github.Towdium:PinIn:1.6.0") { isTransitive = false }
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    // 单测里 PinIn 也要有 fastutil。故意钉成 Minecraft 1.20.2 自带的那一版 ——
+    // 单测里 PinIn 也要有 fastutil。故意钉成 Minecraft 1.16.5 自带的那一版 ——
     // 这样"PinIn 能不能在 MC 的 fastutil 上跑"就变成了一条会自动验证的断言。
-    testImplementation("it.unimi.dsi:fastutil:8.5.12")
+    testImplementation("it.unimi.dsi:fastutil:8.2.1")
 }
 
 tasks.test {
@@ -91,4 +91,11 @@ tasks.test {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release = 17
+}
+
+tasks.downgradeJar { destinationDirectory.set(layout.buildDirectory.dir("intermediates/java8")) }
+tasks.shadeDowngradedApi { destinationDirectory.set(layout.buildDirectory.dir("intermediates/java8")) }
+
+tasks.remapJar {
+    inputFile.set(tasks.shadeDowngradedApi.flatMap { it.archiveFile })
 }

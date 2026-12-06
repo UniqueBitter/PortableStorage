@@ -9,20 +9,21 @@
   ],
   "license": "${modLicense}",
   "environment": "*",
-  "accessWidener": "portablestorage.accesswidener",
-  "mixins": ["portablestorage.loot.mixins.json", "portablestorage.mining.mixins.json"],
+  "mixins": ["portablestorage.mining.mixins.json"],
   "entrypoints": {
     "main": [
-      "ltd.mc233.PortableStorage"
+      "ltd.mc233.PortableStorage",
+      "ltd.mc233.server.ItemNbtCommand"
     ],
     "client": [
-      "ltd.mc233.PortableStorageClient"
+      "ltd.mc233.PortableStorageClient",
+      "ltd.mc233.client.ItemNbtGuiClient"
     ]
   },
   "depends": {
     "fabricloader": ">=0.15.0",
-    "fabric-api": "*",
-    "minecraft": "~${minecraftVersion}",
-    "java": ">=17"
+    "fabric": ">=0.42.0",
+    "minecraft": "${minecraftVersion}",
+    "java": ">=8"
   }
 }

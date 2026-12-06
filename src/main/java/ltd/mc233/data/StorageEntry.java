@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.data;
 
+import ltd.mc233.core.Stacks;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 
@@ -28,7 +30,7 @@ public final class StorageEntry {
     public StorageEntry(long id, long seq, ItemStack proto, long count, int tab, String name, String lore) {
         this.id = id;
         this.seq = seq;
-        this.proto = proto.copyWithCount(1);
+        this.proto = Stacks.count(proto, 1);
         this.key = StackKey.of(this.proto);
         this.count = count;
         this.tab = Math.max(0, tab);
@@ -50,7 +52,7 @@ public final class StorageEntry {
     }
 
     public ItemStack stackOf(int amount) {
-        return proto.copyWithCount(amount);
+        return Stacks.count(proto, amount);
     }
 
     public StackKey key() {

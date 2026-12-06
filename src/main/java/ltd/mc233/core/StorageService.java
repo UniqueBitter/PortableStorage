@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 package ltd.mc233.core;
 
+import net.minecraft.network.chat.TextComponent;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -164,10 +166,10 @@ public final class StorageService {
     // ===== 取出 =====
 
     private static void setCarried(ServerPlayer player, ItemStack stack) {
-        player.containerMenu.setCarried(stack);
+        player.inventory.setCarried(stack);
         // 光标上的物品不走普通的槽位同步, 得单独发一包(slot=-1 就是光标)
         player.connection
-            .send(new ClientboundContainerSetSlotPacket(-1, player.containerMenu.incrementStateId(), -1, stack));
+            .send(new ClientboundContainerSetSlotPacket(-1, -1, stack));
     }
 
     /** AE 风格: 光标空则放新的一组; 光标已持同种则在堆叠上限内追加; 异种则不动。 */
@@ -176,13 +178,13 @@ public final class StorageService {
         StorageEntry e = s.byId(id);
         if (e == null) return;
         int maxStack = e.proto().getMaxStackSize();
-        ItemStack cursor = player.containerMenu.getCarried();
+        ItemStack cursor = player.inventory.getCarried();
 
         int want;
         if (cursor.isEmpty()) {
             want = requested < 0 ? maxStack : Math.min(requested, maxStack);
         } else {
-            if (!ItemStack.isSameItemSameTags(cursor, e.proto())) return;
+            if (!Stacks.same(cursor, e.proto())) return;
             int room = maxStack - cursor.getCount();
             if (room <= 0) return;
             want = requested < 0 ? room : Math.min(requested, room);
@@ -211,7 +213,7 @@ public final class StorageService {
         data(player).setDirty();
 
         ItemStack give = e.stackOf((int) took);
-        player.getInventory().add(give);
+        player.inventory.add(give);
         if (!give.isEmpty()) deposit(player, give); // 没塞下的退回去
         player.containerMenu.broadcastChanges();
     }
@@ -232,7 +234,7 @@ public final class StorageService {
         data(player).setDirty();
 
         ItemStack give = e.stackOf((int) took);
-        Inventory inv = player.getInventory();
+        Inventory inv = player.inventory;
 
         int slot = firstEmptyHotbarSlot(inv);
         if (slot < 0) {
@@ -266,7 +268,7 @@ public final class StorageService {
     /** 全部收纳: 背包里所有未锁定的格子都存进仓库。返回收走的格数。 */
     public static int quickDepositAll(ServerPlayer player) {
         PlayerStorage s = storage(player);
-        NonNullList<ItemStack> items = player.getInventory().items;
+        NonNullList<ItemStack> items = player.inventory.items;
         int moved = 0;
         for (int i = 0; i < items.size(); i++) {
             if (s.isLocked(i)) continue;
@@ -278,7 +280,7 @@ public final class StorageService {
             moved++;
         }
         if (moved > 0) {
-            player.getInventory().setChanged();
+            player.inventory.setChanged();
             player.containerMenu.broadcastChanges();
         }
         return moved;
@@ -290,7 +292,7 @@ public final class StorageService {
      */
     public static int quickStack(ServerPlayer player) {
         PlayerStorage s = storage(player);
-        NonNullList<ItemStack> items = player.getInventory().items;
+        NonNullList<ItemStack> items = player.inventory.items;
         Set<StackKey> existing = new HashSet<>();
         for (StorageEntry e : s.all()) existing.add(e.key());
 
@@ -305,7 +307,7 @@ public final class StorageService {
             moved++;
         }
         if (moved > 0) {
-            player.getInventory().setChanged();
+            player.inventory.setChanged();
             player.containerMenu.broadcastChanges();
         }
         return moved;
@@ -333,7 +335,7 @@ public final class StorageService {
     public static void syncLockedSlots(ServerPlayer player) {
         PlayerStorage s = storage(player);
         if (s.lockedSlots() == 0) return;
-        NonNullList<ItemStack> items = player.getInventory().items;
+        NonNullList<ItemStack> items = player.inventory.items;
 
         Set<StackKey> lockedKinds = new HashSet<>();
         for (int i = 0; i < items.size(); i++) {
@@ -374,10 +376,26 @@ public final class StorageService {
 
         if (changed) {
             data(player).setDirty();
-            player.getInventory().setChanged();
+            player.inventory.setChanged();
             player.inventoryMenu.broadcastChanges();
             player.containerMenu.broadcastChanges();
         }
+    }
+
+    /** 只删除当前仓库会话中已确认的数量。库存变动时刷新并要求重新确认。 */
+    public static void deleteFromStorage(ServerPlayer player, int containerId, long id, long observedCount, long amount) {
+        if (!(player.containerMenu instanceof PortableStorageMenu menu) || menu.containerId != containerId) return;
+        if (id <= 0 || amount <= 0 || amount > observedCount) return;
+
+        PlayerStorage storage = storage(player);
+        StorageEntry entry = storage.byId(id);
+        if (entry == null || entry.count() != observedCount) {
+            player.displayClientMessage(new TextComponent("物品数量已变化，请重新确认删除。"), false);
+        } else {
+            storage.extract(id, amount);
+            data(player).setDirty();
+        }
+        refresh(player);
     }
 
     // ===== 界面动作分发 =====
@@ -388,7 +406,7 @@ public final class StorageService {
             case StorageActionMsg.TAKE_ONE -> takeToCursor(player, id, 1);
             case StorageActionMsg.TAKE_TO_INV -> takeToInventory(player, id);
             case StorageActionMsg.DEPOSIT_CURSOR -> {
-                ItemStack held = player.containerMenu.getCarried();
+                ItemStack held = player.inventory.getCarried();
                 if (!held.isEmpty()) {
                     depositToCurrentTab(player, held);
                     setCarried(player, ItemStack.EMPTY);
@@ -423,7 +441,7 @@ public final class StorageService {
 
     /** 手持物品点某个标签: 先存入, 再打上该标签, 然后清空光标。点"全部"(-1)= 取消归类。 */
     private static void assignCursorToTab(ServerPlayer player, int tabId) {
-        ItemStack held = player.containerMenu.getCarried();
+        ItemStack held = player.inventory.getCarried();
         if (held.isEmpty()) return;
         StorageEntry e = deposit(player, held);
         if (e == null) return;
