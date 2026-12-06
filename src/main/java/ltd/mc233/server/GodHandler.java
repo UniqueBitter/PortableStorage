@@ -4,7 +4,6 @@ package ltd.mc233.server;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import ltd.mc233.PsConfig;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -39,16 +38,16 @@ public final class GodHandler {
     private static final UUID LUCK_MODIFIER_ID = UUID.fromString("6b2f1a44-9d3e-4c17-8f5a-2e7c0d91b3f8");
     private static final String LUCK_MODIFIER_NAME = "portablestorage.god.luck";
 
-    private static void syncLuck(ServerPlayer player, boolean on) {
+    static void syncLuck(ServerPlayer player, PlayerStorage storage) {
         AttributeInstance luck = player.getAttribute(Attributes.LUCK);
         if (luck == null) return;
         AttributeModifier now = luck.getModifier(LUCK_MODIFIER_ID);
 
-        if (!on) {
+        if (!storage.godLuck()) {
             if (now != null) luck.removeModifier(LUCK_MODIFIER_ID);
             return;
         }
-        double want = PsConfig.luckBonus();
+        double want = storage.luckBonus();
         if (now != null && now.getAmount() == want) return; // 已经是对的, 不用动
         if (now != null) luck.removeModifier(LUCK_MODIFIER_ID); // 配置改过了, 换成新值
         luck.addTransientModifier(
@@ -94,7 +93,7 @@ public final class GodHandler {
     private static void doTick(ServerPlayer player) {
         PlayerStorage s = StorageService.storage(player);
 
-        syncLuck(player, s.godLuck());
+        syncLuck(player, s);
         if (s.godFood()) {
             player.getFoodData().setFoodLevel(20);
             player.getFoodData().setSaturation(20.0F);

@@ -70,7 +70,7 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 | `food` | **常驻饱食** —— 饱食度和饱和度锁在满值 |
 | `clean` | **自动清负面** —— 每 tick 清掉身上所有 `HARMFUL` 类效果 |
 
-开启 `/god luck` 后，玩家的原版幸运属性默认增加 15，效果取决于战利品表是否使用幸运值。
+开启 `/god luck` 后，玩家的原版幸运属性默认增加 15。输入 `/god luck 50` 即可设为 +50 并开启。参数接受 −1024 到 1024 的整数，每位玩家的设置随存档保留。实际效果取决于战利品表是否使用幸运值。
 
 > **`/god aura` 只杀三类**：原版敌对生物（`Enemy`）、正在攻击你的生物、被你惹毛的中立生物。村民 / 动物 / 驯服的宠物 / 铁傀儡 / 其他玩家都不碰。击杀算在你头上，所以掉落、经验、抢夺附魔、击杀任务统计都正常，`luck` 的加成也照样吃得到。
 
@@ -104,7 +104,7 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 # 使用 JDK 21 运行 Gradle
 $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 .\gradlew.bat build
-# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.5.jar
+# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.6.jar
 ```
 
 - 构建用 **Fabric Loom 1.17**，跑在 Gradle 9.7 + JDK 21 上，发布包兼容 Java 8。

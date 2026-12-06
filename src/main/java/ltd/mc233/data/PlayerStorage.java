@@ -13,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 
+import ltd.mc233.PsConfig;
 import ltd.mc233.core.PinInUtil;
 
 /**
@@ -37,6 +38,7 @@ public final class PlayerStorage {
     public static final int GOD_CLEAN = 3;
     public static final int GOD_LUCK = 4;
     public static final int GOD_AURA = 5;
+    public static final int MAX_LUCK_BONUS = 1024;
 
     // 按"物品种类"索引, 存入时靠它 O(1) 找到已有行合并
     private final Map<StackKey, StorageEntry> byKey = new LinkedHashMap<>();
@@ -76,7 +78,8 @@ public final class PlayerStorage {
     private boolean godKill; // 攻击必杀
     private boolean godFood; // 常驻饱食
     private boolean godClean; // 自动清负面效果
-    private boolean godLuck; // 幸运拉满
+    private boolean godLuck;
+    private Integer personalLuckBonus; // 未设置时跟随服务端配置
     private boolean godAura; // 范围击杀(原 /aura)
     /**
      * 范围击杀的半径(格)。和开关分开存, 所以关掉再开还是上次那个半径, 不会被重置回默认值。
@@ -308,6 +311,14 @@ public final class PlayerStorage {
         mineSpeed = Math.max(1, Math.min(10000, multiplier));
     }
 
+    public int luckBonus() {
+        return personalLuckBonus == null ? PsConfig.luckBonus() : personalLuckBonus;
+    }
+
+    public void setLuckBonus(int bonus) {
+        personalLuckBonus = Math.max(-MAX_LUCK_BONUS, Math.min(MAX_LUCK_BONUS, bonus));
+    }
+
     public int auraRadius() {
         return auraRadius;
     }
@@ -371,6 +382,7 @@ public final class PlayerStorage {
         tag.putBoolean("GodFood", godFood);
         tag.putBoolean("GodClean", godClean);
         tag.putBoolean("GodLuck", godLuck);
+        if (personalLuckBonus != null) tag.putInt("LuckBonus", personalLuckBonus);
         tag.putBoolean("GodAura", godAura);
         tag.putBoolean("MineSpeedOn", mineSpeedOn);
         tag.putInt("MineSpeed", mineSpeed);
@@ -412,6 +424,7 @@ public final class PlayerStorage {
         // 1.20.1-forge 的 /aura 是独立指令: 老存档里开关叫 AuraOn, 且更早的版本用"半径>0 即开着"
         s.mineSpeedOn = tag.getBoolean("MineSpeedOn");
         if (tag.contains("MineSpeed")) s.setMineSpeed(tag.getInt("MineSpeed"));
+        if (tag.contains("LuckBonus", 3)) s.setLuckBonus(tag.getInt("LuckBonus"));
         int savedRadius = tag.getInt("AuraRadius");
         s.godAura = tag.contains("GodAura") ? tag.getBoolean("GodAura")
             : (tag.contains("AuraOn") ? tag.getBoolean("AuraOn") : savedRadius > 0);

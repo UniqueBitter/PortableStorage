@@ -75,6 +75,16 @@ public final class PsCommands {
                     Commands.argument("半径", IntegerArgumentType.integer(1, 128))
                         .executes(ctx -> setAura(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "半径"))));
             }
+            if (m == GodMode.LUCK) {
+                sub.then(Commands.argument("加成", IntegerArgumentType.integer(-PlayerStorage.MAX_LUCK_BONUS, PlayerStorage.MAX_LUCK_BONUS))
+                    .executes(ctx -> {
+                        ServerPlayer p = ctx.getSource().getPlayerOrException();
+                        PlayerStorage s = StorageService.storage(p);
+                        s.setLuckBonus(IntegerArgumentType.getInteger(ctx, "加成"));
+                        s.setGod(PlayerStorage.GOD_LUCK, true);
+                        return afterGodChange(ctx.getSource(), p, GodMode.LUCK);
+                    }));
+            }
             god = god.then(sub);
         }
         d.register(god);
@@ -178,11 +188,14 @@ public final class PsCommands {
         StorageService.data(p).setDirty();
         PlayerStorage s = StorageService.storage(p);
 
+        if (changed == null || changed == GodMode.LUCK) GodHandler.syncLuck(p, s);
         boolean on = changed == null ? s.anyGod() : s.god(changed.id);
         String what = changed == null ? "/god" : changed.label;
         String text = what + (on ? " 开" : " 关");
         // 范围击杀单看开关不够, 半径才是它实际的威力
         if (changed == GodMode.AURA && on) text += " " + s.auraRadius() + " 格";
+
+        if (changed == GodMode.LUCK && on) text += "（" + (s.luckBonus() > 0 ? "+" : "") + s.luckBonus() + "）";
 
         msg(src, text, on ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;
