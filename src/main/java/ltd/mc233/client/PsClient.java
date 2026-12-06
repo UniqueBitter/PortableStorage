@@ -41,6 +41,7 @@ public final class PsClient {
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         // 注册后会出现在"控制"设置里, 玩家可自行改键(所以默认 B/K/F 不写死)
         event.register(OPEN);
+        event.register(BlockHighlights.MENU);
         event.register(MAGNET);
         event.register(DEPOSIT_ALL);
         event.register(VACUUM);

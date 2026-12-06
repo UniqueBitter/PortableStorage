@@ -7,6 +7,13 @@
     "defaultRequire": 0
   },
   "mixins": [
-    "MixinNoppesUtilPlayer"
+    "MixinNoppesUtilPlayer",
+    "FlightNoClipPlayerMixin",
+    "FlightNoClipConnectionMixin"
+  ],
+  "client": [
+    "ChestItemsMixin",
+    "HighlightLightMixin",
+    "LocalCommandPrefixMixin"
   ]
 }

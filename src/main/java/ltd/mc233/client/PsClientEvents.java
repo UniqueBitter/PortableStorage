@@ -39,6 +39,7 @@ public final class PsClientEvents {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        BlockHighlights.tick(mc);
         if (mc.player == null || mc.screen != null) return;
 
         while (PsClient.OPEN.consumeClick()) PsNetwork.toServer(new PsActionMsg(PsActionMsg.OPEN));
@@ -108,6 +109,7 @@ public final class PsClientEvents {
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         try {
+            BlockHighlights.draw(event.getPoseStack(), event.getCamera().getPosition());
             ItemGlowRenderer.render(event);
         } catch (Throwable t) {
             ItemGlowRenderer.reportOnce(t);

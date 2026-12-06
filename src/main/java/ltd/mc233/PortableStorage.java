@@ -66,6 +66,10 @@ public final class PortableStorage {
 
         IEventBus forgeBus = MinecraftForge.EVENT_BUS;
         forgeBus.register(PsCommands.class);
+        forgeBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> {
+            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+                ltd.mc233.server.FlightNoClip.forget(player);
+        });
         forgeBus.register(GodHandler.class);
         forgeBus.register(MagnetHandler.class);
         forgeBus.register(RestockHandler.class);

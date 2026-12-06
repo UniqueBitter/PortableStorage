@@ -28,6 +28,48 @@ public final class PsCommands {
 
     private PsCommands() {}
 
+    private static void publish(CommandDispatcher<CommandSourceStack> dispatcher,
+            CommandDispatcher<CommandSourceStack> commands) {
+        dispatcher.register(Commands.literal("ub").executes(ctx -> help(dispatcher, ctx.getSource()))
+            .then(Commands.literal("help").executes(ctx -> help(dispatcher, ctx.getSource()))));
+        var ub = dispatcher.getRoot().getChild("ub");
+        for (var command : commands.getRoot().getChildren()) {
+            ub.addChild(command);
+            dispatcher.getRoot().addChild(command);
+        }
+    }
+
+    private static int help(CommandDispatcher<CommandSourceStack> dispatcher, CommandSourceStack source) {
+        var ub = dispatcher.getRoot().getChild("ub");
+        var names = new java.util.TreeSet<String>();
+        for (var node : ub.getChildren()) {
+            if (node.canUse(source)) names.add(node.getName());
+        }
+        msg(source, "随身仓库指令  /ub <指令>，也可以直接输入独立指令", ChatFormatting.AQUA);
+        msg(source, String.join("、", names), ChatFormatting.GRAY);
+        msg(source, "/ub glow [4–128]  客户端掉落物名牌（itemglow、portablestorage:loot）", ChatFormatting.GRAY);
+        if (ub.getChild("noclip").canUse(source))
+            msg(source, "/ub fly noclip [on|off]  飞行穿墙", ChatFormatting.GRAY);
+        if (ub.getChild("vacuum").canUse(source))
+            msg(source, "/ub vacuum [范围] [容器类型]  收入仓库，例如 /ub vacuum 16 chest", ChatFormatting.GRAY);
+        return 1;
+    }
+    private static boolean isLocalOwner(CommandSourceStack src) {
+        return src.getEntity() instanceof ServerPlayer player && FlightNoClip.isLocalOwner(player);
+    }
+
+    private static int setNoClip(CommandSourceStack src, Boolean enabled) throws CommandSyntaxException {
+        ServerPlayer player = src.getPlayerOrException();
+        boolean on = enabled == null ? !FlightNoClip.enabled(player) : enabled;
+        FlightNoClip.setEnabled(player, on);
+        String text = on ? "飞行穿墙已开启" : "飞行穿墙已关闭";
+        if (on && !player.getAbilities().flying) text += player.getAbilities().mayfly ? "，开始飞行后生效" : "，请先用 /fly 并开始飞行";
+        msg(src, text, on ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        return 1;
+    }
+
+
+
     /**
      * 所有指令都是权限等级 0 —— 谁都能用, 且不要求存档开作弊。
      * <p>
@@ -36,9 +78,17 @@ public final class PsCommands {
      */
     private static final int LEVEL = 0;
 
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void optionalCommands(RegisterCommandsEvent event) {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("psnpcdrop")) return;
+        var root = event.getDispatcher().getRoot();
+        var npcDrop = root.getChild("npcdrop");
+        if (npcDrop != null) root.getChild("ub").addChild(npcDrop);
+    }
+
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        CommandDispatcher<CommandSourceStack> d = new CommandDispatcher<>();
 
         // ===== 仓库维护 =====
         d.register(Commands.literal("psreload").executes(PsCommands::reindex));
@@ -81,7 +131,12 @@ public final class PsCommands {
         }
 
         // ===== 便捷指令 =====
-        d.register(Commands.literal("fly").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::fly));
+        var noclip = Commands.literal("noclip").requires(PsCommands::isLocalOwner)
+            .executes(ctx -> setNoClip(ctx.getSource(), null))
+            .then(Commands.literal("on").executes(ctx -> setNoClip(ctx.getSource(), true)))
+            .then(Commands.literal("off").executes(ctx -> setNoClip(ctx.getSource(), false)));
+        d.register(Commands.literal("fly").requires(s -> s.hasPermission(LEVEL)).executes(PsCommands::fly).then(noclip));
+        d.register(noclip);
 
         d.register(
             Commands.literal("flyspeed")
@@ -152,6 +207,7 @@ public final class PsCommands {
                 .then(
                     Commands.argument("数量", IntegerArgumentType.integer(1, 127))
                         .executes(ctx -> setCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "数量")))));
+        publish(event.getDispatcher(), d);
     }
 
     private static void msg(CommandSourceStack src, String text, ChatFormatting color) {
@@ -201,6 +257,7 @@ public final class PsCommands {
         Abilities a = p.getAbilities();
         a.mayfly = !a.mayfly;
         if (!a.mayfly) a.flying = false;
+        FlightNoClip.update(p);
         p.onUpdateAbilities();
         msg(ctx.getSource(), "飞行: " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.RED);
         return 1;
