@@ -26,6 +26,7 @@ public final class Glow extends Warehouse.Command {
         focus=Warehouse.config.get("client","autoFocusSearch",true).getBoolean(true);
         radius=Math.max(4,Math.min(128,Warehouse.config.get("glow","radius",32).getInt(32)));
         Warehouse.config.save();
+        ClientCommandHandler.instance.func_71560_a(new ClientUbCommand());
         Glow feature=new Glow();
         MinecraftForge.EVENT_BUS.register(feature);
         ClientCommandHandler.instance.func_71560_a(feature);

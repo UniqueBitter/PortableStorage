@@ -11,7 +11,7 @@ import net.minecraft.util.ChatMessageComponent;
 import net.minecraft.command.*;
 import java.io.*;
 
-@Mod(modid="portablewarehouse164",name="随身仓库",version="2.2.9",acceptedMinecraftVersions="[1.6.4]")
+@Mod(modid="portablewarehouse164",name="随身仓库",version="2.2.10",acceptedMinecraftVersions="[1.6.4]")
 @NetworkMod(clientSideRequired=true,serverSideRequired=true,channels={Wire.CHANNEL},packetHandler=Wire.class)
 public class Warehouse {
     static net.minecraftforge.common.Configuration config;
@@ -31,9 +31,12 @@ public class Warehouse {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new Abilities());
     }
     @Mod.EventHandler public void commands(FMLServerStartingEvent e){
-        for(String n:new String[]{"ps","psgrid","pscraft","psreload","psreindex"})e.registerServerCommand(new Command(n));
-        for(String n:AbilityCommand.NAMES)e.registerServerCommand(new AbilityCommand(n));
+        UbCommand ub = new UbCommand();
+        e.registerServerCommand(ub);
+        for(String n:new String[]{"ps","psgrid","pscraft","psreload","psreindex"})ub.add(e,new Command(n));
+        for(String n:AbilityCommand.NAMES)ub.add(e,new AbilityCommand(n));
     }
+    @Mod.EventHandler public void stop(FMLServerStoppedEvent e){LocalFlight.clear();}
     static void say(EntityPlayer p,String s){p.func_70006_a(ChatMessageComponent.func_111066_d(s));}
     static void open(EntityPlayerMP p){
         if(p.field_71071_by.func_70445_o()!=null)return;

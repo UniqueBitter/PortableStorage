@@ -9,12 +9,15 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 public final class AbilityCommand extends Warehouse.Command {
-    static final String[] NAMES={"fly","flyspeed","god","aura","repair","setcount","count","minespeed","insta","instabreak"};
+    static final String[] NAMES={"noclip","vacuum","sweep","fly","flyspeed","god","aura","repair","setcount","count","minespeed","insta","instabreak"};
     private static final String[] MODES={"damage","kill","luck","aura","food","clean"};
     private static final String[] LABELS={"免伤","攻击必杀","幸运","范围击杀","饱食","清负面"};
 
     AbilityCommand(String name){super(name);}
     @Override public java.util.List<String> func_71516_a(ICommandSender sender,String[] args){
+        if ("fly".equals(name) && args.length == 1) return func_71530_a(args, "noclip");
+        if (("noclip".equals(name) && args.length == 1) || ("fly".equals(name) && args.length == 2 && "noclip".equals(args[0])))
+            return func_71530_a(args, "on", "off");
         if("god".equals(name)&&func_71519_b(sender)){
             if(args.length==1)return func_71530_a(args,MODES);
             if(args.length==2){
@@ -27,6 +30,9 @@ public final class AbilityCommand extends Warehouse.Command {
         return java.util.Collections.emptyList();
     }
     @Override public String func_71518_a(ICommandSender sender){
+        if("fly".equals(name))return "/fly [noclip [on|off]]";
+        if("noclip".equals(name))return "/noclip [on|off]";
+        if("vacuum".equals(name)||"sweep".equals(name))return "/"+name+" [1–256] [容器类型]";
         if("god".equals(name))return "/god [damage|kill|luck|aura|food|clean] [on|off] 或 /god aura <1–128>";
         if("aura".equals(name))return "/aura [on|off|1–128]";
         if("flyspeed".equals(name))return "/flyspeed <0.1–50>";
@@ -44,6 +50,15 @@ public final class AbilityCommand extends Warehouse.Command {
     @Override public void func_71515_b(ICommandSender sender,String[] args){
         EntityPlayerMP p=func_71521_c(sender);
         PlayerCapabilities caps=p.field_71075_bZ;
+        if ("vacuum".equals(name) || "sweep".equals(name)) {
+            Warehouse.say(p, "已收取 " + NearbyContainers.collect(p, args) + " 组物品到随身仓库");
+            return;
+        }
+        if ("noclip".equals(name) || ("fly".equals(name) && args.length > 0 && "noclip".equals(args[0]))) {
+            String[] options = "fly".equals(name) ? java.util.Arrays.copyOfRange(args, 1, args.length) : args;
+            Warehouse.say(p, "飞行穿墙" + (LocalFlight.toggle(p, options) ? "已开启" : "已关闭"));
+            return;
+        }
         if("fly".equals(name)){
             if(args.length!=0)throw usage();
             caps.field_75101_c=!caps.field_75101_c;

@@ -14,9 +14,10 @@ import net.minecraft.world.World;
 import org.lwjgl.input.*;
 
 public final class Client extends Warehouse.Gui {
-    static final String[] LABELS={"打开随身仓库","一键收纳","切换仓库磁铁"};
+    static final String[] LABELS={"打开随身仓库","一键收纳","切换仓库磁铁","方块透视设置"};
     @Override public void init(){
         Glow.init();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new BlockHighlights());
         for(int i=0;i<LABELS.length;i++){
             String k=i==0?"key.portablewarehouse164":"key.portablewarehouse164."+i;
             LanguageRegistry.instance().addStringLocalization(k,"zh_CN",LABELS[i]);LanguageRegistry.instance().addStringLocalization(k,"en_US",LABELS[i]);
@@ -35,7 +36,7 @@ public final class Client extends Warehouse.Gui {
     static class Keys extends KeyBindingRegistry.KeyHandler{
         static KeyBinding open;
         static KeyBinding[] bindings(){
-            int[] codes={46,33,37};KeyBinding[] keys=new KeyBinding[codes.length];
+            int[] codes={46,33,37,24};KeyBinding[] keys=new KeyBinding[codes.length];
             for(int i=0;i<keys.length;i++)keys[i]=new KeyBinding(i==0?"key.portablewarehouse164":"key.portablewarehouse164."+i,codes[i]);
             open=keys[0];return keys;
         }
@@ -45,6 +46,7 @@ public final class Client extends Warehouse.Gui {
         public void keyDown(EnumSet<TickType> type,KeyBinding key,boolean end,boolean first){
             Minecraft m=Minecraft.func_71410_x();if(!end||m.field_71439_g==null||m.field_71462_r!=null)return;
             if(key==keyBindings[0])global(Wire.OPEN);else if(key==keyBindings[1])global(Wire.QUICK);else if(key==keyBindings[2])global(Wire.MAGNET);
+            else if(key==keyBindings[3])m.func_71373_a(new HighlightPanel());
         }
         public void keyUp(EnumSet<TickType> t,KeyBinding k,boolean e){}
     }
@@ -52,11 +54,12 @@ public final class Client extends Warehouse.Gui {
         boolean wasPick;
         public EnumSet<TickType> ticks(){return EnumSet.of(TickType.CLIENT,TickType.RENDER);}
         public String getLabel(){return "WarehousePickAndTrade";}
-        public void tickStart(EnumSet<TickType> t,Object...d){}
+        public void tickStart(EnumSet<TickType> t,Object...d){if(t.contains(TickType.RENDER))BlockHighlights.gamma(true);}
         public void tickEnd(EnumSet<TickType> t,Object...d){
             Minecraft m=Minecraft.func_71410_x();
             if(m.field_71439_g==null)Abilities.clientMining=0;
-            if(t.contains(TickType.RENDER)){TradeHud.draw(m);return;}
+            if(t.contains(TickType.RENDER)){BlockHighlights.gamma(false);TradeHud.draw(m);return;}
+            BlockHighlights.tick();
             int code=m.field_71474_y.field_74322_I.field_74512_d;
             boolean pick=code<0?Mouse.isButtonDown(code+100):code>0&&Keyboard.isKeyDown(code);
             if(pick&&!wasPick&&m.field_71439_g!=null&&m.field_71462_r==null){

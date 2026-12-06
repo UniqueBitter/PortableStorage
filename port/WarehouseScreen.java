@@ -173,6 +173,8 @@ final class WarehouseScreen extends GuiContainer {
     }
     public void func_73863_a(int mx,int my,float partial){
         super.func_73863_a(mx,my,partial);
+        int buttonX=Math.max(-field_74198_m,-27), buttonY=field_74195_c-18;
+        rect(buttonX,buttonY,25,15,0xff505050);text(buttonX+2,buttonY+3,"透视",0xffffff);
         if(editor!=null){
             GL11.glDisable(GL11.GL_LIGHTING);GL11.glDisable(GL11.GL_DEPTH_TEST);
             rect(editX-4,editY-15,148,39,0xf01a1a1a);
@@ -234,6 +236,9 @@ final class WarehouseScreen extends GuiContainer {
         else if(mouse==0)send(Wire.TAB,0,group.id,"");
     }
     protected void func_73864_a(int mx,int my,int mouse){
+        if(mouse==0 && in(mx,my,Math.max(0,field_74198_m-27),field_74197_n+field_74195_c-18,25,15)){
+            field_73882_e.func_71373_a(new HighlightPanel());return;
+        }
         customPress=true;int x=mx-field_74198_m,y=my-field_74197_n;
         if(editor!=null){
             if(in(x,y,editX,editY,140,20))editor.func_73793_a(mx,my,mouse);else endEdit(true);

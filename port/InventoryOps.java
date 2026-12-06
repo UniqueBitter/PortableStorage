@@ -42,7 +42,7 @@ public class InventoryOps implements ITickHandler {
     public void tickStart(EnumSet<TickType> t,Object... data){}
     public void tickEnd(EnumSet<TickType> t,Object... data){
         if(!(data[0] instanceof EntityPlayerMP))return;
-        EntityPlayerMP p=(EntityPlayerMP)data[0];if(p.field_70128_L)return;
+        EntityPlayerMP p=(EntityPlayerMP)data[0];LocalFlight.update(p);ChestSnapshot.tick(p);if(p.field_70128_L)return;
         Store s=Store.of(p);
         Abilities.tick(p,s);
         if(p.field_70173_aa%4==0 && s.locked!=0 && Warehouse.autoRestock && s.restock && p.field_71070_bA==p.field_71069_bz)s.refill(p, Store.RefillReason.CONSUMPTION);

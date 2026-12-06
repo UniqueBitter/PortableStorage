@@ -8,6 +8,8 @@ public class TradeTransformer implements IClassTransformer,Opcodes {
     private static final String DROPS="ltd/mc233/storage164/NpcDrops";
     private static final String INV_TYPE="L"+DROPS+"$Inventory;";
     public byte[] transform(String raw,String name,byte[] bytes){
+        if (bytes != null && ("net.minecraft.network.NetServerHandler".equals(name) || "ka".equals(raw)))
+            return flyingCollisions(bytes);
         if(bytes!=null && ("noppes.common.entity.EntityNPCInterface".equals(name)||
             "noppes.common.entity.data.DataInventory".equals(name)))return npcDrops(bytes);
         if(bytes!=null && ("net.minecraft.item.ItemStack".equals(name)||"ye".equals(raw)))return eternal(bytes);
@@ -27,6 +29,29 @@ public class TradeTransformer implements IClassTransformer,Opcodes {
             m.instructions.insert(head);
         }
         ClassWriter w=new ClassWriter(ClassWriter.COMPUTE_MAXS);c.accept(w);return w.toByteArray();
+    }
+    // 1.6.4 的移动包会额外检查终点方块碰撞，即使玩家已经开启 noClip。
+    private byte[] flyingCollisions(byte[] bytes) {
+        ClassNode c = new ClassNode();
+        new ClassReader(bytes).accept(c, 0);
+        for (Object entry : c.methods) {
+            MethodNode m = (MethodNode) entry;
+            boolean movement = ("a".equals(m.name) && "(Leu;)V".equals(m.desc))
+                || ("func_72498_a".equals(m.name) && "(Lnet/minecraft/network/packet/Packet10Flying;)V".equals(m.desc));
+            if (!movement) continue;
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (!(insn instanceof MethodInsnNode)) continue;
+                MethodInsnNode call = (MethodInsnNode) insn;
+                boolean query = ("js".equals(call.owner) && "a".equals(call.name) && "(Lnn;Lasx;)Ljava/util/List;".equals(call.desc))
+                    || ("net/minecraft/world/WorldServer".equals(call.owner) && "func_72945_a".equals(call.name)
+                    && "(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/AxisAlignedBB;)Ljava/util/List;".equals(call.desc));
+                if (query) m.instructions.set(call, new MethodInsnNode(INVOKESTATIC, "ltd/mc233/storage164/LocalFlight",
+                    "movementCollisions", "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;"));
+            }
+        }
+        ClassWriter writer = new ClassWriter(0);
+        c.accept(writer);
+        return writer.toByteArray();
     }
     private byte[] npcDrops(byte[] bytes){
         ClassNode c=new ClassNode();new ClassReader(bytes).accept(c,0);
