@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Map;
 
+import ltd.mc233.PortableStorageClient;
 import ltd.mc233.PsConfig;
 import net.fabricmc.fabric.api.client.command.v1.ClientCommandManager;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -84,7 +85,7 @@ public final class BlockHighlights {
             openMenu = false;
             return;
         }
-        if (openMenu) {
+        if (openMenu || (mc.screen == null && PortableStorageClient.HIGHLIGHT_MENU.consumeClick())) {
             openMenu = false;
             mc.setScreen(new BlockHighlightScreen());
         }

@@ -33,6 +33,8 @@ public final class PortableStorageClient implements ClientModInitializer {
     public static final KeyMapping MAGNET = key("key.portablestorage.magnet", GLFW.GLFW_KEY_K);
     public static final KeyMapping DEPOSIT_ALL = key("key.portablestorage.depositall", GLFW.GLFW_KEY_F);
 
+    public static final KeyMapping HIGHLIGHT_MENU = key("key.portablestorage.highlightmenu", GLFW.GLFW_KEY_O);
+
     private static KeyMapping key(String name, int defaultKey) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, defaultKey, CATEGORY);
     }
@@ -46,6 +48,7 @@ public final class PortableStorageClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(OPEN);
         KeyBindingHelper.registerKeyBinding(MAGNET);
         KeyBindingHelper.registerKeyBinding(DEPOSIT_ALL);
+        KeyBindingHelper.registerKeyBinding(HIGHLIGHT_MENU);
 
         ScreenRegistry.register(PortableStorage.STORAGE_MENU, PortableStorageScreen::new);
         PsClientNetwork.registerReceivers();
