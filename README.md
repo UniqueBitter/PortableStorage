@@ -49,7 +49,8 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 | `/psreload`（别名 `/psreindex`） | 所有人 | 重建随身仓库的搜索索引（改语言/装了改名 mod 后用） |
 | `/god [模式] [on\|off]` | 所有玩家 | 六项各自独立开关。无参 = 六项全关则全开、否则全关；带模式名 = 只切那一项。改完只回一句「哪项 开/关」 |
 | `/fly` | 所有玩家 | 切换飞行 |
-| `/noclip [on\|off]` | 单人存档主人 | 切换飞行穿墙。开始飞行后生效，退出存档后关闭。 |
+| `/fly noclip [on\|off]` | 单人存档主人 | 切换飞行穿墙。开始飞行后生效，退出存档后关闭。 |
+| `/vacuum [范围] [容器类型]`（别名 `/sweep`） | 单人存档主人 | 把附近容器内的物品收进随身仓库，默认半径 32 格，可填 1–256。可用方块或实体 ID 的一部分过滤，如 `/vacuum 16 chest`。 |
 | `/glow [半径]` | 所有玩家 | 显示掉落物名牌，可用 4–128 格。别名 `/itemglow`、`/portablestorage:loot` |
 | `/flyspeed <倍数>` | 所有玩家 | 调整飞行速度，范围 0.1–50，1 为默认速度 |
 | `/minespeed`（别名 `/insta`、`/instabreak`） | 所有玩家 | 无参切换，接受 `on`、`off` 或 1–10000 的倍数 |
@@ -108,7 +109,7 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 # 使用 JDK 21 运行 Gradle
 $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 .\gradlew.bat build
-# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.17.jar
+# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.18.jar
 ```
 
 - 构建用 **Fabric Loom 1.17**，跑在 Gradle 9.7 + JDK 21 上，发布包兼容 Java 8。

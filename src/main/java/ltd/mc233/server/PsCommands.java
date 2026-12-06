@@ -4,12 +4,14 @@ package ltd.mc233.server;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextComponent;
@@ -21,9 +23,17 @@ import net.fabricmc.fabric.api.command.v1.CommandRegistrationCallback;
 
 import ltd.mc233.core.StorageService;
 import ltd.mc233.data.PlayerStorage;
+import ltd.mc233.menu.PortableStorageMenu;
+
+import java.util.List;
 
 /** 玩家辅助指令与仓库维护指令。 */
 public final class PsCommands {
+
+    private static final int DEFAULT_VACUUM_RADIUS = 32;
+    private static final int MAX_VACUUM_RADIUS = 256;
+    private static final List<String> CONTAINER_FILTERS =
+        List.of("chest", "barrel", "shulker", "hopper", "furnace", "dispenser", "dropper", "minecart");
 
     private PsCommands() {}
 
@@ -38,12 +48,26 @@ public final class PsCommands {
         return src.getEntity() instanceof ServerPlayer;
     }
 
+    private static boolean isLocalOwner(CommandSourceStack src) {
+        return src.getEntity() instanceof ServerPlayer player && FlightNoClip.isLocalOwner(player);
+    }
+
     // ===== 仓库维护 =====
 
     private static void registerStorage(CommandDispatcher<CommandSourceStack> d) {
         // 权限等级 0 —— 谁都能用, 且不要求存档开作弊
         d.register(Commands.literal("psreload").executes(PsCommands::reindex));
         d.register(Commands.literal("psreindex").executes(PsCommands::reindex));
+        var vacuum = d.register(Commands.literal("vacuum").requires(PsCommands::isLocalOwner)
+            .executes(ctx -> vacuum(ctx.getSource(), DEFAULT_VACUUM_RADIUS, ""))
+            .then(Commands.argument("范围", IntegerArgumentType.integer(1, MAX_VACUUM_RADIUS))
+                .executes(ctx -> vacuum(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "范围"), ""))
+                .then(Commands.argument("容器类型", StringArgumentType.greedyString())
+                    .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(CONTAINER_FILTERS, builder))
+                    .executes(ctx -> vacuum(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "范围"),
+                        StringArgumentType.getString(ctx, "容器类型"))))));
+        d.register(Commands.literal("sweep").requires(PsCommands::isLocalOwner)
+            .executes(vacuum.getCommand()).redirect(vacuum));
     }
 
     private static int reindex(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -52,6 +76,23 @@ public final class PsCommands {
         msg(ctx.getSource(), "搜索索引重建完成: " + r[0] + " 项已更新" + (r[1] > 0 ? ", " + r[1] + " 项跳过" : ""),
             ChatFormatting.GREEN);
         return 1;
+    }
+
+    private static int vacuum(CommandSourceStack src, int radius, String filter) throws CommandSyntaxException {
+        ServerPlayer player = src.getPlayerOrException();
+        if (player.isSpectator()) {
+            msg(src, "请离开旁观模式后再收取容器", ChatFormatting.GRAY);
+            return 0;
+        }
+        ContainerVacuum.Result result = ContainerVacuum.collect(player, radius, filter);
+        if (result.stacks() == 0) {
+            msg(src, radius + " 格内没有可收取的容器物品", ChatFormatting.GRAY);
+            return 0;
+        }
+        if (player.containerMenu instanceof PortableStorageMenu) StorageService.refresh(player);
+        msg(src, "已从 " + result.containers() + " 个容器收取 " + result.stacks() + " 组物品到随身仓库",
+            ChatFormatting.GREEN);
+        return result.containers();
     }
 
     // ===== 玩家辅助指令 =====
@@ -121,12 +162,12 @@ public final class PsCommands {
                                     IntegerArgumentType.getInteger(ctx, "倍数")))));
         }
 
-        d.register(Commands.literal("fly").requires(PsCommands::isPlayer).executes(PsCommands::fly));
-        d.register(Commands.literal("noclip").requires(src ->
-                src.getEntity() instanceof ServerPlayer player && FlightNoClip.isLocalOwner(player))
+        var noclip = Commands.literal("noclip").requires(PsCommands::isLocalOwner)
             .executes(ctx -> setNoClip(ctx.getSource(), null))
             .then(Commands.literal("on").executes(ctx -> setNoClip(ctx.getSource(), true)))
-            .then(Commands.literal("off").executes(ctx -> setNoClip(ctx.getSource(), false))));
+            .then(Commands.literal("off").executes(ctx -> setNoClip(ctx.getSource(), false)));
+        d.register(Commands.literal("fly").requires(PsCommands::isPlayer).executes(PsCommands::fly).then(noclip));
+        d.register(noclip); // 兼容旧版的 /noclip 写法。
 
         d.register(
             Commands.literal("repair")

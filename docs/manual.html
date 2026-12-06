@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<meta name="description" content="随身仓库 PortableStorage 2.0.17 操作手册 —— 快捷键、界面操作、配置与已知上限。Minecraft 1.16.5 / Fabric。">
+<meta name="description" content="随身仓库 PortableStorage 2.0.18 操作手册 —— 快捷键、界面操作、配置与已知上限。Minecraft 1.16.5 / Fabric。">
 <title>随身仓库 · 操作手册</title>
 <style>
 /* ============================================================
@@ -588,7 +588,7 @@ footer {
       不注册任何物品或方块 —— 全 mod 唯一的注册项是一个菜单类型。
     </p>
     <div class="facts">
-      <span class="tag">版本 <b>2.0.17</b></span>
+      <span class="tag">版本 <b>2.0.18</b></span>
       <span class="tag">Minecraft <b>1.16.5</b></span>
       <span class="tag">Fabric <b>+ Fabric API</b></span>
       <span class="tag">存档位置 <b>data/portablestorage.dat</b></span>
@@ -1104,8 +1104,12 @@ footer {
               <td class="d">切换飞行。关掉时会顺手把你从飞行状态里放下来。</td>
             </tr>
             <tr>
-              <td class="k"><code class="cmd">/noclip</code> <span style="color:var(--faint)">[on / off]</span></td>
+              <td class="k"><code class="cmd">/fly noclip</code> <span style="color:var(--faint)">[on / off]</span></td>
               <td class="d">在单人存档里切换飞行穿墙。开始飞行后生效，退出存档后关闭。</td>
+            </tr>
+            <tr>
+              <td class="k"><code class="cmd">/vacuum</code> <span style="color:var(--faint)">[范围] [容器类型]</span></td>
+              <td class="d">把附近已加载容器中的物品存进随身仓库。默认 32 格，可填 1–256。输入 <code>/vacuum 16 chest</code> 可按 ID 筛选箱子类容器。别名 <code>/sweep</code>。</td>
             </tr>
             <tr>
               <td class="k"><code class="cmd">/repair</code></td>
@@ -1227,7 +1231,7 @@ footer {
 <p>按 <kbd>O</kbd> 打开透视设置。默认列表只有普通箱子，双箱画一个线框。单人存档可开「仅非空箱」，只显示已经有物品的箱子，双箱任意一侧有物品即可。左键切换高亮，右键调色，Ctrl 加右键移除。点「添加」可按方块名或 ID 查找，点「选准星」可切换打开面板前指向的方块。</p>
 <p>拖动「范围」滑块可在 8–128 格之间逐格调整。关闭透视总开关会保留各方块的勾选，再开启时按原来的选择显示。每次最多显示附近已加载区块中最近的 1024 个匹配方块。面板中的「夜视」可独立开启，默认关闭。</p></section>
 <footer>
-    <span>随身仓库 PortableStorage 2.0.17</span>
+    <span>随身仓库 PortableStorage 2.0.18</span>
     <span>Minecraft 1.16.5 · Fabric</span>
     <span>作者 UniqueBitter</span>
   </footer>
