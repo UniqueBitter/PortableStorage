@@ -30,7 +30,7 @@ public final class ItemNbtCommand implements ModInitializer {
     public void onInitialize() {
         ItemNbtGuiServer.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) ->
-            dispatcher.register(Commands.literal("itemnbt")
+            dispatcher.register(Commands.literal("ub").then(dispatcher.register(Commands.literal("itemnbt")
                 .requires(source -> source.getEntity() instanceof ServerPlayer)
                 .executes(ctx -> get(ctx.getSource(), null))
                 .then(Commands.literal("gui")
@@ -49,7 +49,7 @@ public final class ItemNbtCommand implements ModInitializer {
                         .executes(ctx -> remove(ctx.getSource(), NbtPathArgument.getPath(ctx, "path")))))
                 .then(Commands.literal("merge")
                     .then(Commands.argument("nbt", CompoundTagArgument.compoundTag())
-                        .executes(ctx -> merge(ctx.getSource(), CompoundTagArgument.getCompoundTag(ctx, "nbt")))))));
+                        .executes(ctx -> merge(ctx.getSource(), CompoundTagArgument.getCompoundTag(ctx, "nbt")))))))));
     }
 
     private static int get(CommandSourceStack source, NbtPath path) throws CommandSyntaxException {

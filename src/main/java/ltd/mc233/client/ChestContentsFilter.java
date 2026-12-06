@@ -70,8 +70,12 @@ final class ChestContentsFilter {
             for (int z = minZ; z <= maxZ; z++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
-                for (BlockEntity entity : chunk.getBlockEntities().values()) {
-                    BlockPos pos = entity.getBlockPos();
+                for (BlockPos pos : chunk.getBlockEntitiesPos()) {
+                    var block = chunk.getBlockState(pos).getBlock();
+                    if (!(block instanceof net.minecraft.world.level.block.ChestBlock)
+                            && block != net.minecraft.world.level.block.Blocks.ENDER_CHEST) continue;
+                    BlockEntity entity = chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK);
+                    if (entity == null) continue;
                     if (!entity.isRemoved() && pos.distSqr(center) <= radius * radius && hasItems(entity, enderHasItems)) {
                         found.add(pos.immutable());
                     }

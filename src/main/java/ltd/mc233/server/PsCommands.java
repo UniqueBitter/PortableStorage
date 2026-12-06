@@ -37,10 +37,40 @@ public final class PsCommands {
 
     private PsCommands() {}
 
+    private static void publish(CommandDispatcher<CommandSourceStack> dispatcher,
+            CommandDispatcher<CommandSourceStack> commands) {
+        dispatcher.register(Commands.literal("ub").executes(ctx -> help(dispatcher, ctx.getSource()))
+            .then(Commands.literal("help").executes(ctx -> help(dispatcher, ctx.getSource()))));
+        var ub = dispatcher.getRoot().getChild("ub");
+        for (var command : commands.getRoot().getChildren()) {
+            ub.addChild(command);
+            dispatcher.getRoot().addChild(command);
+        }
+    }
+
+    private static int help(CommandDispatcher<CommandSourceStack> dispatcher, CommandSourceStack source) {
+        var ub = dispatcher.getRoot().getChild("ub");
+        var names = new java.util.TreeSet<String>();
+        for (var node : ub.getChildren()) {
+            if (node.canUse(source)) names.add(node.getName());
+        }
+        msg(source, "随身仓库指令  /ub <指令>，也可以直接输入独立指令", ChatFormatting.AQUA);
+        msg(source, String.join("、", names), ChatFormatting.GRAY);
+        msg(source, "/ub glow [4–128]  客户端掉落物名牌（itemglow、portablestorage:loot）", ChatFormatting.GRAY);
+        if (ub.getChild("noclip").canUse(source))
+            msg(source, "/ub fly noclip [on|off]  飞行穿墙", ChatFormatting.GRAY);
+        if (ub.getChild("vacuum").canUse(source))
+            msg(source, "/ub vacuum [范围] [容器类型]  收入仓库，例如 /ub vacuum 16 chest", ChatFormatting.GRAY);
+        return 1;
+    }
+
+
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) -> {
-            registerStorage(dispatcher);
-            registerPlayerCommands(dispatcher);
+            var commands = new CommandDispatcher<CommandSourceStack>();
+            registerStorage(commands);
+            registerPlayerCommands(commands);
+            publish(dispatcher, commands);
         });
     }
 

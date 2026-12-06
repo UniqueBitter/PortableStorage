@@ -57,6 +57,7 @@ public final class PsConfig {
     private static boolean nonEmptyChestsOnly;
     static {
         blockColors.put(CHEST_ID, DEFAULT_BLOCK_COLOR);
+        highlightedBlocks.add(CHEST_ID);
     }
 
     /**
