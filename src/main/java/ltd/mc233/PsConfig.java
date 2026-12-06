@@ -53,6 +53,7 @@ public final class PsConfig {
     public static final int MAX_BLOCK_RADIUS = 128;
     private static int blockRadius = 32;
     private static boolean blockHighlightsEnabled = true;
+    private static boolean nightVisionOverride;
     static {
         blockColors.put(CHEST_ID, DEFAULT_BLOCK_COLOR);
     }
@@ -72,6 +73,7 @@ public final class PsConfig {
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
                     loadBlockHighlights(o);
+                    if (o.has("nightVisionOverride")) nightVisionOverride = o.get("nightVisionOverride").getAsBoolean();
                     if (o.has("glowEnabled")) glowEnabled = o.get("glowEnabled").getAsBoolean();
                     if (o.has("glowRadius")) glowRadius = clamp(o.get("glowRadius").getAsInt(), 4, 128);
                     if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
@@ -128,6 +130,7 @@ public final class PsConfig {
             o.addProperty("autoRestock", autoRestock);
             o.addProperty("blockRadius", blockRadius);
             o.addProperty("blockHighlightsEnabled", blockHighlightsEnabled);
+            o.addProperty("nightVisionOverride", nightVisionOverride);
             JsonObject colors = new JsonObject();
             blockColors.forEach((id, rgb) -> colors.addProperty(id, rgb));
             o.add("blockColors", colors);
@@ -213,6 +216,13 @@ public final class PsConfig {
 
     public static void setBlockHighlightsEnabled(boolean enabled) {
         blockHighlightsEnabled = enabled;
+        save();
+    }
+
+    public static boolean nightVisionOverride() { return nightVisionOverride; }
+
+    public static void setNightVisionOverride(boolean enabled) {
+        nightVisionOverride = enabled;
         save();
     }
 

@@ -4,5 +4,6 @@
   "package": "ltd.mc233.mixin",
   "compatibilityLevel": "JAVA_8",
   "mixins": ["MiningProgressMixin", "MiningToolMixin", "GodDamageMixin"],
+  "client": ["LightTextureMixin"],
   "injectors": {"defaultRequire": 1}
 }

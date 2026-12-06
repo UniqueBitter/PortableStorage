@@ -24,7 +24,7 @@ final class BlockHighlightScreen extends Screen {
     private final List<Entry> matches = new ArrayList<>();
     private final List<Button> slots = new ArrayList<>();
     private EditBox search;
-    private Button previous, next, action, masterToggle;
+    private Button previous, next, action, masterToggle, nightVisionToggle;
     private RangeSlider range;
     private boolean adding;
     private String mainSearch = "";
@@ -68,21 +68,31 @@ final class BlockHighlightScreen extends Screen {
         action = button(left + (panelWidth - 54) / 2, y, 54, "", this::switchMode);
         next = button(left + panelWidth - 27, y, 27, ">", () -> changePage(1));
         range = addButton(new RangeSlider(left, y + 23, panelWidth));
-        int footerWidth = (panelWidth - 10) / 3;
+        int footerWidth = (panelWidth - 15) / 4;
+        int footerStep = footerWidth + 5;
         masterToggle = button(left, y + 46, footerWidth, "", () -> {
             PsConfig.setBlockHighlightsEnabled(!PsConfig.blockHighlightsEnabled());
             BlockHighlights.invalidate();
             refresh();
         });
-        button(left + footerWidth + 5, y + 46, footerWidth, "选准星方块", () -> {
+        nightVisionToggle = button(left + footerStep, y + 46, footerWidth, "", () -> {
+            PsConfig.setNightVisionOverride(!PsConfig.nightVisionOverride());
+            updateNightVisionLabel();
+        });
+        button(left + footerStep * 2, y + 46, footerWidth, "选准星", () -> {
             BlockHighlights.toggle(targetedBlock);
             if (adding) switchMode();
             search.setValue(Registry.BLOCK.getKey(targetedBlock).toString());
             refresh();
         }).active = targetedBlock != null;
-        button(left + (footerWidth + 5) * 2, y + 46, footerWidth, "完成", this::onClose);
+        button(left + footerStep * 3, y + 46, footerWidth, "完成", this::onClose);
+        updateNightVisionLabel();
         search.setResponder(text -> { page = 0; refresh(); });
         refresh();
+    }
+
+    private void updateNightVisionLabel() {
+        nightVisionToggle.setMessage(new TextComponent(PsConfig.nightVisionOverride() ? "夜视 开" : "夜视 关"));
     }
 
     private Button button(int x, int y, int w, String text, Runnable click) {
