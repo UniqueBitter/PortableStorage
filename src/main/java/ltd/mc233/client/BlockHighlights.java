@@ -56,7 +56,7 @@ public final class BlockHighlights {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(BlockHighlights::tick);
         WorldRenderEvents.LAST.register(context -> {
-            if (level == context.world()) {
+            if (PsConfig.blockHighlightsEnabled() && level == context.world()) {
                 for (var entry : boxes.entrySet()) {
                     int rgb = entry.getKey();
                     drawBoxes(context, entry.getValue(), ((rgb >> 16) & 255) / 255F,
@@ -91,6 +91,7 @@ public final class BlockHighlights {
         if (mc.screen == null && PortableStorageClient.HIGHLIGHT_MENU.consumeClick()) {
             mc.setScreen(new BlockHighlightScreen(targetedBlock(mc)));
         }
+        if (!PsConfig.blockHighlightsEnabled()) return;
         if (level != mc.level) {
             invalidate();
             level = mc.level;

@@ -49,8 +49,10 @@ public final class PsConfig {
     public static final int DEFAULT_BLOCK_COLOR = 0x26f2ff;
     private static final String CHEST_ID = "minecraft:chest";
     private static final Map<String, Integer> blockColors = new LinkedHashMap<>();
-    private static final int[] BLOCK_RADII = {8, 16, 32, 48, 64, 80, 128};
-    private static int radiusIndex = 2;
+    public static final int MIN_BLOCK_RADIUS = 8;
+    public static final int MAX_BLOCK_RADIUS = 128;
+    private static int blockRadius = 32;
+    private static boolean blockHighlightsEnabled = true;
     static {
         blockColors.put(CHEST_ID, DEFAULT_BLOCK_COLOR);
     }
@@ -83,8 +85,10 @@ public final class PsConfig {
 
     private static void loadBlockHighlights(JsonObject o) {
         if (o.has("blockRadius")) {
-            setClosestBlockRadius(o.get("blockRadius").getAsInt());
+            blockRadius = clamp(o.get("blockRadius").getAsInt(), MIN_BLOCK_RADIUS, MAX_BLOCK_RADIUS);
         }
+        if (o.has("blockHighlightsEnabled")) blockHighlightsEnabled = o.get("blockHighlightsEnabled").getAsBoolean();
+        else if (o.has("blockGlow")) blockHighlightsEnabled = o.get("blockGlow").getAsBoolean();
         if (o.has("blockColors") && o.get("blockColors").isJsonObject()) {
             blockColors.clear();
             for (var e : o.getAsJsonObject("blockColors").entrySet()) {
@@ -99,7 +103,6 @@ public final class PsConfig {
             }
         }
         for (String id : highlightedBlocks) blockColors.putIfAbsent(id, DEFAULT_BLOCK_COLOR);
-        if (o.has("blockGlow") && !o.get("blockGlow").getAsBoolean()) highlightedBlocks.clear();
         if (o.has("containerGlow")) {
             // 清理旧列表中未启用、未调色的预置矿石。玩家启用或调色过的条目继续保留。
             for (String ore : new String[] {"coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore",
@@ -112,14 +115,8 @@ public final class PsConfig {
                 if (o.get("containerGlow").getAsBoolean()) highlightedBlocks.add(CHEST_ID);
             }
             if (!o.has("blockRadius") && o.has("containerRadius")) {
-                setClosestBlockRadius(clamp(o.get("containerRadius").getAsInt(), 4, 128));
+                blockRadius = clamp(o.get("containerRadius").getAsInt(), MIN_BLOCK_RADIUS, MAX_BLOCK_RADIUS);
             }
-        }
-    }
-
-    private static void setClosestBlockRadius(int radius) {
-        for (int i = 0; i < BLOCK_RADII.length; i++) {
-            if (Math.abs((long) BLOCK_RADII[i] - radius) < Math.abs((long) blockRadius() - radius)) radiusIndex = i;
         }
     }
 
@@ -129,7 +126,8 @@ public final class PsConfig {
             o.addProperty("luckBonus", luckBonus);
             o.addProperty("magnetRadius", magnetRadius);
             o.addProperty("autoRestock", autoRestock);
-            o.addProperty("blockRadius", blockRadius());
+            o.addProperty("blockRadius", blockRadius);
+            o.addProperty("blockHighlightsEnabled", blockHighlightsEnabled);
             JsonObject colors = new JsonObject();
             blockColors.forEach((id, rgb) -> colors.addProperty(id, rgb));
             o.add("blockColors", colors);
@@ -192,10 +190,10 @@ public final class PsConfig {
 
     public static boolean tracksBlock(String id) { return blockColors.containsKey(id); }
     public static int blockColor(String id) { return blockColors.getOrDefault(id, DEFAULT_BLOCK_COLOR); }
-    public static int blockRadius() { return BLOCK_RADII[radiusIndex]; }
+    public static int blockRadius() { return blockRadius; }
 
-    public static void stepBlockRadius(int direction) {
-        radiusIndex = Math.floorMod(radiusIndex + direction, BLOCK_RADII.length);
+    public static void setBlockRadius(int radius) {
+        blockRadius = clamp(radius, MIN_BLOCK_RADIUS, MAX_BLOCK_RADIUS);
         save();
     }
 
@@ -211,9 +209,10 @@ public final class PsConfig {
         save();
     }
 
-    public static void toggleAllBlocks() {
-        if (highlightedBlocks.isEmpty()) highlightedBlocks.addAll(blockColors.keySet());
-        else highlightedBlocks.clear();
+    public static boolean blockHighlightsEnabled() { return blockHighlightsEnabled; }
+
+    public static void setBlockHighlightsEnabled(boolean enabled) {
+        blockHighlightsEnabled = enabled;
         save();
     }
 

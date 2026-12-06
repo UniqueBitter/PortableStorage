@@ -7,12 +7,15 @@ import java.util.List;
 import java.util.Locale;
 import com.mojang.blaze3d.vertex.PoseStack;
 import ltd.mc233.PsConfig;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.TextComponent;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
+import org.lwjgl.glfw.GLFW;
 
 final class BlockHighlightScreen extends Screen {
     private record Entry(Block block, String id, String name) {}
@@ -21,7 +24,8 @@ final class BlockHighlightScreen extends Screen {
     private final List<Entry> matches = new ArrayList<>();
     private final List<Button> slots = new ArrayList<>();
     private EditBox search;
-    private Button previous, next, range, action;
+    private Button previous, next, action, masterToggle;
+    private RangeSlider range;
     private boolean adding;
     private String mainSearch = "";
     private int mainPage, page, left, top, panelWidth, rows;
@@ -40,10 +44,10 @@ final class BlockHighlightScreen extends Screen {
     protected void init() {
         String query = search == null ? "" : search.getValue();
         slots.clear();
-        rows = Math.max(1, Math.min(7, (height - 83) / 21));
+        rows = Math.max(1, Math.min(7, (height - 107) / 21));
         panelWidth = Math.min(216, width - 16);
         left = (width - panelWidth) / 2;
-        top = (height - 79 - rows * 21) / 2;
+        top = (height - 102 - rows * 21) / 2;
         search = addButton(new EditBox(font, left, top + 1, panelWidth, 16, new TextComponent("搜索方块")));
         search.setMaxLength(128);
         search.setValue(query);
@@ -61,22 +65,22 @@ final class BlockHighlightScreen extends Screen {
         }
         int y = top + 28 + rows * 21;
         previous = button(left, y, 27, "<", () -> changePage(-1));
-        action = button(left + 30, y, 54, "", this::switchMode);
-        range = button(left + 87, y, panelWidth - 117, "", () -> stepRange(1));
+        action = button(left + (panelWidth - 54) / 2, y, 54, "", this::switchMode);
         next = button(left + panelWidth - 27, y, 27, ">", () -> changePage(1));
+        range = addButton(new RangeSlider(left, y + 23, panelWidth));
         int footerWidth = (panelWidth - 10) / 3;
-        button(left, y + 25, footerWidth, "全部开/关", () -> {
-            PsConfig.toggleAllBlocks();
+        masterToggle = button(left, y + 46, footerWidth, "", () -> {
+            PsConfig.setBlockHighlightsEnabled(!PsConfig.blockHighlightsEnabled());
             BlockHighlights.invalidate();
             refresh();
         });
-        button(left + footerWidth + 5, y + 25, footerWidth, "选准星方块", () -> {
+        button(left + footerWidth + 5, y + 46, footerWidth, "选准星方块", () -> {
             BlockHighlights.toggle(targetedBlock);
             if (adding) switchMode();
             search.setValue(Registry.BLOCK.getKey(targetedBlock).toString());
             refresh();
         }).active = targetedBlock != null;
-        button(left + (footerWidth + 5) * 2, y + 25, footerWidth, "完成", this::onClose);
+        button(left + (footerWidth + 5) * 2, y + 46, footerWidth, "完成", this::onClose);
         search.setResponder(text -> { page = 0; refresh(); });
         refresh();
     }
@@ -130,14 +134,50 @@ final class BlockHighlightScreen extends Screen {
         search.setSuggestion(q.isEmpty() ? (adding ? "添加方块：搜索名称或 ID…" : "搜索已追踪的方块…") : "");
         previous.active = page > 0;
         next.active = page + 1 < pages();
-        range.setMessage(new TextComponent("范围 " + PsConfig.blockRadius()));
+        masterToggle.setMessage(new TextComponent(PsConfig.blockHighlightsEnabled() ? "透视 开" : "透视 关"));
         action.setMessage(new TextComponent(adding ? "返回列表" : "添加"));
     }
 
-    private void stepRange(int delta) {
-        PsConfig.stepBlockRadius(delta);
-        BlockHighlights.invalidate();
-        refresh();
+    private static final class RangeSlider extends AbstractSliderButton {
+        private static final int MIN = PsConfig.MIN_BLOCK_RADIUS;
+        private static final int SPAN = PsConfig.MAX_BLOCK_RADIUS - MIN;
+
+        RangeSlider(int x, int y, int width) {
+            super(x, y, width, 20, TextComponent.EMPTY, (PsConfig.blockRadius() - MIN) / (double) SPAN);
+            updateMessage();
+        }
+
+        private int radius() {
+            return MIN + (int) Math.round(value * SPAN);
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(new TextComponent("范围 " + radius() + " 格"));
+        }
+
+        @Override
+        protected void applyValue() {
+            // 拖动时更新显示，松开后再保存并刷新扫描。
+        }
+
+        @Override
+        public boolean keyPressed(int key, int scan, int mods) {
+            if (key != GLFW.GLFW_KEY_LEFT && key != GLFW.GLFW_KEY_RIGHT) return super.keyPressed(key, scan, mods);
+            int step = key == GLFW.GLFW_KEY_LEFT ? -1 : 1;
+            value = Mth.clamp((radius() + step - MIN) / (double) SPAN, 0, 1);
+            updateMessage();
+            commit();
+            return true;
+        }
+
+        void commit() {
+            int radius = radius();
+            if (radius != PsConfig.blockRadius()) {
+                PsConfig.setBlockRadius(radius);
+                BlockHighlights.invalidate();
+            }
+        }
     }
 
     private int pages() { return Math.max(1, (matches.size() + slots.size() - 1) / slots.size()); }
@@ -145,10 +185,6 @@ final class BlockHighlightScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double x, double y, int key) {
-        if (key == 1 && range.isMouseOver(x, y)) {
-            stepRange(-1);
-            return true;
-        }
         if (key == 1 && !adding) {
             for (int i = 0; i < slots.size(); i++) {
                 Button slot = slots.get(i);
@@ -164,6 +200,12 @@ final class BlockHighlightScreen extends Screen {
         }
         search.setFocus(search.isMouseOver(x, y));
         return super.mouseClicked(x, y, key);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int key) {
+        if (key == 0 && isDragging() && getFocused() == range) range.commit();
+        return super.mouseReleased(x, y, key);
     }
 
     @Override
@@ -190,7 +232,7 @@ final class BlockHighlightScreen extends Screen {
     @Override
     public void render(PoseStack pose, int mx, int my, float delta) {
         renderBackground(pose);
-        int bottom = top + 51 + rows * 21;
+        int bottom = top + 97 + rows * 21;
         fill(pose, left - 5, top + 20, left + panelWidth + 5, bottom, 0xff3f3f3f);
         fill(pose, left - 3, top + 22, left + panelWidth + 3, bottom - 2, 0xff1e1e1e);
         if (matches.isEmpty()) drawCenteredString(pose, font, adding ? "没有匹配的方块" : "没有匹配项，可点下方「添加」", width / 2, top + 35, 0xaaaaaa);

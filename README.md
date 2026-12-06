@@ -87,7 +87,7 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 | `K` | 切换磁铁档位 |
 | `O` | 打开透视面板 |
 
-透视面板默认只列普通箱子。左键切换高亮，右键调色，Ctrl 加右键移除。点击「添加」可搜索其他方块，点击「选准星方块」可切换打开面板前指向的方块。双箱显示为一个线框。
+透视面板默认只列普通箱子。总开关会保留各方块的勾选，范围滑块可逐格调整 8–128 格。左键切换高亮，右键调色，Ctrl 加右键移除。点击「添加」可搜索其他方块，点击「选准星方块」可切换打开面板前指向的方块。双箱显示为一个线框。
 
 ## 配置
 
@@ -107,7 +107,7 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 # 使用 JDK 21 运行 Gradle
 $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 .\gradlew.bat build
-# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.12.jar
+# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.13.jar
 ```
 
 - 构建用 **Fabric Loom 1.17**，跑在 Gradle 9.7 + JDK 21 上，发布包兼容 Java 8。
