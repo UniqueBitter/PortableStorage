@@ -129,6 +129,8 @@ public class PortableStorageScreen extends AbstractContainerScreen<PortableStora
     @Override
     protected void init() {
         super.init();
+        addRenderableWidget(net.minecraft.client.gui.components.Button.builder(net.minecraft.network.chat.Component.literal("透视"),
+            b -> minecraft.setScreen(new BlockHighlightScreen(null))).bounds(Math.max(0, leftPos - 25), topPos + imageHeight - 18, 24, 16).build());
 
         // 搜索框在顶栏右侧(AE 终端就是这个位置), 左边留给标题
         this.search = new EditBox(this.font, this.leftPos + 99, this.topPos + 7, PANEL_W - 108, 10, Component.empty());
