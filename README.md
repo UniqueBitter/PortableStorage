@@ -107,7 +107,7 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 # 使用 JDK 21 运行 Gradle
 $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 .\gradlew.bat build
-# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.13.jar
+# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.14.jar
 ```
 
 - 构建用 **Fabric Loom 1.17**，跑在 Gradle 9.7 + JDK 21 上，发布包兼容 Java 8。

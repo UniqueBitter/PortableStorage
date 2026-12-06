@@ -26,8 +26,13 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -40,16 +45,22 @@ import org.lwjgl.opengl.GL11;
 
 public final class BlockHighlights {
     private static final int LIMIT = 1024;
-    private static final int COLUMNS_PER_TICK = 2;
+    private static final int MAX_COLUMNS_PER_TICK = 12;
+    private static final long SCAN_BUDGET_NANOS = 2_000_000L;
+    private static final int CHEST_REFRESH_TICKS = 3;
     private record Match(int x, int y, int z, int distance, int color, boolean chest) {}
 
     private static final Map<Block, Integer> targets = new HashMap<>();
     private static final PriorityQueue<Match> nearest =
         new PriorityQueue<>(Comparator.comparingInt(Match::distance).reversed());
     private static final Map<Integer, List<AABB>> boxes = new HashMap<>();
+    private static final List<ChunkPos> columns = new ArrayList<>();
     private static ClientLevel level;
     private static BlockPos center;
     private static int column;
+    private static boolean firstScan = true;
+    private static boolean chestsOnly;
+    private static int chestCooldown;
 
     private BlockHighlights() {}
 
@@ -78,6 +89,9 @@ public final class BlockHighlights {
     static void invalidate() {
         level = null;
         center = null;
+        firstScan = true;
+        chestCooldown = 0;
+        columns.clear();
         targets.clear();
         boxes.clear();
         nearest.clear();
@@ -100,27 +114,88 @@ public final class BlockHighlights {
                 if (key != null) Registry.BLOCK.getOptional(key).filter(BlockHighlights::selectable)
                     .ifPresent(block -> targets.put(block, PsConfig.blockColor(id)));
             }
+            chestsOnly = targets.keySet().stream().allMatch(block ->
+                block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.ENDER_CHEST);
         }
         if (targets.isEmpty()) return;
         int radius = PsConfig.blockRadius();
         BlockPos here = mc.player.blockPosition();
+        if (chestsOnly) {
+            if (chestCooldown == 0) {
+                refreshChests(here, radius);
+                chestCooldown = CHEST_REFRESH_TICKS;
+            }
+            chestCooldown--;
+            return;
+        }
         if (center == null || !center.closerThan(here, Math.max(16, radius))) {
-            if (center != null) boxes.clear();
-            center = here.immutable();
-            column = 0;
-            nearest.clear();
+            if (center != null) {
+                boxes.clear();
+                firstScan = true;
+            }
+            beginScan(here, radius);
         }
-        int minX = (center.getX() - radius) >> 4;
-        int minZ = (center.getZ() - radius) >> 4;
-        int width = ((center.getX() + radius) >> 4) - minX + 1;
-        int count = width * (((center.getZ() + radius) >> 4) - minZ + 1);
-        for (int i = 0; i < COLUMNS_PER_TICK && column < count; i++, column++) {
-            scanColumn(minX + column % width, minZ + column / width, radius);
+
+        long deadline = System.nanoTime() + SCAN_BUDGET_NANOS;
+        boolean changed = false;
+        for (int i = 0; i < MAX_COLUMNS_PER_TICK && column < columns.size(); i++) {
+            ChunkPos pos = columns.get(column++);
+            changed |= scanColumn(pos.x, pos.z, radius);
+            if (System.nanoTime() >= deadline) break;
         }
-        if (column == count) {
+        if (column == columns.size()) {
             publishBoxes();
+            firstScan = false;
             center = null;
+        } else if (firstScan && changed) {
+            publishBoxes();
         }
+    }
+
+    private static void refreshChests(BlockPos here, int radius) {
+        nearest.clear();
+        int radiusSquared = radius * radius;
+        for (BlockEntity entity : level.blockEntityList) {
+            if (entity.isRemoved()
+                    || !(entity instanceof ChestBlockEntity || entity instanceof EnderChestBlockEntity)) continue;
+            BlockPos pos = entity.getBlockPos();
+            if (!level.hasChunkAt(pos)) continue;
+            int dx = pos.getX() - here.getX();
+            int dy = pos.getY() - here.getY();
+            int dz = pos.getZ() - here.getZ();
+            int distance = dx * dx + dy * dy + dz * dz;
+            if (distance > radiusSquared) continue;
+            Block block = entity.getBlockState().getBlock();
+            Integer color = targets.get(block);
+            if (color != null) addMatch(pos.getX(), pos.getY(), pos.getZ(), distance, color, block instanceof ChestBlock);
+        }
+        publishBoxes();
+    }
+
+    private static void beginScan(BlockPos here, int radius) {
+        center = here.immutable();
+        column = 0;
+        nearest.clear();
+        columns.clear();
+        int minX = (center.getX() - radius) >> 4;
+        int maxX = (center.getX() + radius) >> 4;
+        int minZ = (center.getZ() - radius) >> 4;
+        int maxZ = (center.getZ() + radius) >> 4;
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                ChunkPos pos = new ChunkPos(x, z);
+                if (distanceToColumnSquared(pos) <= radius * radius) columns.add(pos);
+            }
+        }
+        columns.sort(Comparator.comparingInt(BlockHighlights::distanceToColumnSquared));
+    }
+
+    private static int distanceToColumnSquared(ChunkPos pos) {
+        int x = pos.x << 4;
+        int z = pos.z << 4;
+        int dx = Math.max(0, Math.max(x - center.getX(), center.getX() - (x + 15)));
+        int dz = Math.max(0, Math.max(z - center.getZ(), center.getZ() - (z + 15)));
+        return dx * dx + dz * dz;
     }
 
     private static Block targetedBlock(Minecraft mc) {
@@ -160,9 +235,10 @@ public final class BlockHighlights {
         return null;
     }
 
-    private static void scanColumn(int chunkX, int chunkZ, int radius) {
+    private static boolean scanColumn(int chunkX, int chunkZ, int radius) {
         LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
-        if (chunk == null) return;
+        if (chunk == null) return false;
+        boolean changed = false;
         LevelChunkSection[] sections = chunk.getSections();
         int first = Math.max(0, (center.getY() - radius) >> 4);
         int last = Math.min(sections.length - 1, (center.getY() + radius) >> 4);
@@ -182,12 +258,22 @@ public final class BlockHighlights {
                         Block block = section.getBlockState(x, y, z).getBlock();
                         Integer color = targets.get(block);
                         if (color == null) continue;
-                        if (nearest.size() == LIMIT) nearest.remove();
-                        nearest.add(new Match((chunkX << 4) + x, (sy << 4) + y, (chunkZ << 4) + z, distance, color, block instanceof ChestBlock));
+                        changed |= addMatch((chunkX << 4) + x, (sy << 4) + y, (chunkZ << 4) + z,
+                            distance, color, block instanceof ChestBlock);
                     }
                 }
             }
         }
+        return changed;
+    }
+
+    private static boolean addMatch(int x, int y, int z, int distance, int color, boolean chest) {
+        if (nearest.size() == LIMIT) {
+            if (distance >= nearest.peek().distance()) return false;
+            nearest.remove();
+        }
+        nearest.add(new Match(x, y, z, distance, color, chest));
+        return true;
     }
 
     private static void drawBoxes(WorldRenderContext context, List<AABB> outlines, float red, float green, float blue) {
