@@ -98,6 +98,10 @@ public final class ContainerGlowRenderer {
 
     private static void render(WorldRenderContext context) {
         if (!PsConfig.containerGlow() || cachedLevel != context.world() || boxes.isEmpty()) return;
+        drawBoxes(context, boxes, 1.0F, 0.8F, 0.15F);
+    }
+
+    static void drawBoxes(WorldRenderContext context, List<AABB> outlines, float red, float green, float blue) {
         Vec3 camera = context.camera().getPosition();
         // LAST 已应用相机旋转；顶点只需减去相机坐标。
         PoseStack local = new PoseStack();
@@ -108,11 +112,11 @@ public final class ContainerGlowRenderer {
         RenderSystem.depthMask(false);
         try {
             lines.begin(GL11.GL_LINES, DefaultVertexFormat.POSITION_COLOR);
-            for (AABB box : boxes) {
+            for (AABB box : outlines) {
                 LevelRenderer.renderLineBox(local, lines,
                     box.minX - camera.x, box.minY - camera.y, box.minZ - camera.z,
                     box.maxX - camera.x, box.maxY - camera.y, box.maxZ - camera.z,
-                    1.0F, 0.8F, 0.15F, 1.0F);
+                    red, green, blue, 1.0F);
             }
             tess.end();
         } finally {

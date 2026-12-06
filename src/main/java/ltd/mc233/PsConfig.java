@@ -5,6 +5,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -37,6 +44,16 @@ public final class PsConfig {
     private static boolean autoFocusSearch = true;
     private static boolean glowEnabled = true;
     private static int glowRadius = 32;
+    private static final Set<String> highlightedBlocks = new LinkedHashSet<>();
+    public static final int DEFAULT_BLOCK_COLOR = 0x26f2ff;
+    private static final Map<String, Integer> blockColors = new LinkedHashMap<>();
+    private static final int[] BLOCK_RADII = {8, 16, 32, 48, 64, 80, 128};
+    private static int radiusIndex = 2;
+    static {
+        for (String ore : new String[]{"coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore",
+                "lapis_ore", "redstone_ore", "nether_quartz_ore", "nether_gold_ore", "ancient_debris"})
+            blockColors.put("minecraft:" + ore, DEFAULT_BLOCK_COLOR);
+    }
     private static boolean containerGlow;
     private static int containerRadius = 32;
     /**
@@ -53,6 +70,25 @@ public final class PsConfig {
                     if (o.has("luckBonus")) luckBonus = clamp(o.get("luckBonus").getAsInt(), 0, 1024);
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
+                    if (o.has("blockRadius")) {
+                        for (int i = 0; i < BLOCK_RADII.length; i++)
+                            if (BLOCK_RADII[i] == o.get("blockRadius").getAsInt()) radiusIndex = i;
+                    }
+                    if (o.has("blockColors") && o.get("blockColors").isJsonObject()) {
+                        blockColors.clear();
+                        for (var e : o.getAsJsonObject("blockColors").entrySet()) {
+                            if (e.getValue().isJsonPrimitive() && e.getValue().getAsJsonPrimitive().isNumber())
+                                blockColors.put(e.getKey(), e.getValue().getAsInt() & 0xffffff);
+                        }
+                    }
+                    if (o.has("highlightedBlocks") && o.get("highlightedBlocks").isJsonArray()) {
+                        highlightedBlocks.clear();
+                        for (JsonElement id : o.getAsJsonArray("highlightedBlocks")) {
+                            if (id.isJsonPrimitive() && id.getAsJsonPrimitive().isString()) highlightedBlocks.add(id.getAsString());
+                        }
+                    }
+                    for (String id : highlightedBlocks) blockColors.putIfAbsent(id, DEFAULT_BLOCK_COLOR);
+                    if (o.has("blockGlow") && !o.get("blockGlow").getAsBoolean()) highlightedBlocks.clear();
                     if (o.has("containerGlow")) containerGlow = o.get("containerGlow").getAsBoolean();
                     if (o.has("containerRadius")) containerRadius = clamp(o.get("containerRadius").getAsInt(), 4, 128);
                     if (o.has("glowEnabled")) glowEnabled = o.get("glowEnabled").getAsBoolean();
@@ -72,6 +108,13 @@ public final class PsConfig {
             o.addProperty("luckBonus", luckBonus);
             o.addProperty("magnetRadius", magnetRadius);
             o.addProperty("autoRestock", autoRestock);
+            o.addProperty("blockRadius", blockRadius());
+            JsonObject colors = new JsonObject();
+            blockColors.forEach((id, rgb) -> colors.addProperty(id, rgb));
+            o.add("blockColors", colors);
+            JsonArray targets = new JsonArray();
+            highlightedBlocks.forEach(id -> targets.add(new com.google.gson.JsonPrimitive(id)));
+            o.add("highlightedBlocks", targets);
             o.addProperty("containerGlow", containerGlow);
             o.addProperty("containerRadius", containerRadius);
             o.addProperty("glowEnabled", glowEnabled);
@@ -116,6 +159,45 @@ public final class PsConfig {
 
     public static int glowRadius() {
         return glowRadius;
+    }
+
+    public static Set<String> highlightedBlocks() {
+        return Collections.unmodifiableSet(highlightedBlocks);
+    }
+
+    public static boolean toggleBlock(String id) {
+        blockColors.putIfAbsent(id, DEFAULT_BLOCK_COLOR);
+        boolean added = highlightedBlocks.add(id);
+        if (!added) highlightedBlocks.remove(id);
+        save();
+        return added;
+    }
+
+    public static boolean tracksBlock(String id) { return blockColors.containsKey(id); }
+    public static int blockColor(String id) { return blockColors.getOrDefault(id, DEFAULT_BLOCK_COLOR); }
+    public static int blockRadius() { return BLOCK_RADII[radiusIndex]; }
+
+    public static void stepBlockRadius(int direction) {
+        radiusIndex = Math.floorMod(radiusIndex + direction, BLOCK_RADII.length);
+        save();
+    }
+
+    public static void saveBlockColor(String id, int rgb) {
+        if (!tracksBlock(id)) highlightedBlocks.add(id);
+        blockColors.put(id, rgb & 0xffffff);
+        save();
+    }
+
+    public static void forgetBlock(String id) {
+        blockColors.remove(id);
+        highlightedBlocks.remove(id);
+        save();
+    }
+
+    public static void toggleAllBlocks() {
+        if (highlightedBlocks.isEmpty()) highlightedBlocks.addAll(blockColors.keySet());
+        else highlightedBlocks.clear();
+        save();
     }
 
     public static boolean containerGlow() { return containerGlow; }

@@ -18,6 +18,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 
+import ltd.mc233.client.BlockHighlights;
 import ltd.mc233.client.PortableStorageScreen;
 import ltd.mc233.client.PsClientNetwork;
 import ltd.mc233.net.PickFromStorageMsg;
@@ -32,6 +33,9 @@ public final class PortableStorageClient implements ClientModInitializer {
     public static final KeyMapping MAGNET = key("key.portablestorage.magnet", GLFW.GLFW_KEY_K);
     public static final KeyMapping DEPOSIT_ALL = key("key.portablestorage.depositall", GLFW.GLFW_KEY_F);
 
+    public static final KeyMapping HIGHLIGHT_MENU = key("key.portablestorage.highlightmenu", GLFW.GLFW_KEY_O);
+    public static final KeyMapping PICK_HIGHLIGHT = key("key.portablestorage.pickhighlight", GLFW.GLFW_KEY_V);
+
     private static KeyMapping key(String name, int defaultKey) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, defaultKey, CATEGORY);
     }
@@ -42,6 +46,8 @@ public final class PortableStorageClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         // 注册后会出现在"控制"设置里, 玩家可自行改键(所以默认 B/K/F 不写死)
+        KeyBindingHelper.registerKeyBinding(HIGHLIGHT_MENU);
+        KeyBindingHelper.registerKeyBinding(PICK_HIGHLIGHT);
         KeyBindingHelper.registerKeyBinding(OPEN);
         KeyBindingHelper.registerKeyBinding(MAGNET);
         KeyBindingHelper.registerKeyBinding(DEPOSIT_ALL);
@@ -50,6 +56,7 @@ public final class PortableStorageClient implements ClientModInitializer {
         PsClientNetwork.registerReceivers();
         ltd.mc233.client.ItemGlowRenderer.register();
         ltd.mc233.client.ContainerGlowRenderer.register();
+        BlockHighlights.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(PortableStorageClient::onClientTick);
     }

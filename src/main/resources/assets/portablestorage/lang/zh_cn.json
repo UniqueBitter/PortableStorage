@@ -1,6 +1,8 @@
 {
   "container.portablestorage.storage": "随身仓库",
   "key.categories.portablestorage": "随身仓库",
+  "key.portablestorage.highlightmenu": "选择高亮方块",
+  "key.portablestorage.pickhighlight": "切换准星方块高亮",
   "key.portablestorage.open": "打开随身仓库",
   "key.portablestorage.magnet": "切换磁铁档位",
   "key.portablestorage.depositall": "一键收纳到仓库"
