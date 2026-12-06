@@ -49,11 +49,16 @@ public class PortableStorageMod {
     }
 
     @Mod.EventHandler
+    public void stopped(cpw.mods.fml.common.event.FMLServerStoppedEvent event) { LocalFlight.clear(); }
+
+    @Mod.EventHandler
     public void serverStarting(cpw.mods.fml.common.event.FMLServerStartingEvent event) {
         // 所有玩家命令 = ModCommands 里带 @Cmd 的方法, 一句注册全部。
-        ltd.mc233.command.AnnotatedCommand.registerAll(event, new ModCommands());
+        UbCommand ub = new UbCommand();
+        event.registerServerCommand(ub);
+        ltd.mc233.command.AnnotatedCommand.registerAll(event, new ModCommands(), ub);
         // /storage cap(需控制台/指定他人/子命令)保留独立类。
-        event.registerServerCommand(new StorageCapCommand());
+        ub.add(event, new StorageCapCommand());
     }
 
     @Mod.EventHandler

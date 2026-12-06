@@ -20,13 +20,27 @@ public class ModCommands {
         s.addChatMessage(new ChatComponentText(text));
     }
 
-    @Cmd(name = "fly", usage = "/fly - 切换飞行")
+    @Cmd(name = "fly", usage = "/fly [noclip [on|off]]", tab = {"noclip"})
     public void fly(EntityPlayerMP p, String[] a) {
+        if (a.length > 0 && "noclip".equalsIgnoreCase(a[0])) {
+            noclip(p, java.util.Arrays.copyOfRange(a, 1, a.length));
+            return;
+        }
         boolean on = !p.capabilities.allowFlying;
         p.capabilities.allowFlying = on;
         if (!on) p.capabilities.isFlying = false;
         p.sendPlayerAbilities();
         msg(p, "飞行: " + (on ? "§a开" : "§c关"));
+    }
+
+    @Cmd(name = "noclip", level = 0, usage = "/fly noclip [on|off]", tab = {"on", "off"})
+    public void noclip(EntityPlayerMP p, String[] args) {
+        msg(p, "飞行穿墙" + (LocalFlight.toggle(p, args) ? "已开启" : "已关闭"));
+    }
+
+    @Cmd(name = "vacuum", aliases = "sweep", level = 0, usage = "/vacuum [1–256] [容器类型]")
+    public void vacuum(EntityPlayerMP p, String[] args) {
+        msg(p, "已收取 " + NearbyContainers.collect(p, args) + " 组物品到随身仓库");
     }
 
     @Cmd(name = "flyspeed", usage = "/flyspeed <倍数> - 飞行速度倍数(1=默认, 最大50)")

@@ -49,6 +49,10 @@ public class GodHandler {
     // 无敌时: 每 tick 补满饱食度 + 清除所有负面药水效果(中毒/凋零/缓慢/虚弱/失明等)。
     @SubscribeEvent
     public void onTick(TickEvent.PlayerTickEvent e) {
+        if (e.player instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            LocalFlight.update((net.minecraft.entity.player.EntityPlayerMP)e.player);
+            if (e.phase == TickEvent.Phase.END) ChestSnapshot.tick((net.minecraft.entity.player.EntityPlayerMP)e.player);
+        }
         if (e.phase != TickEvent.Phase.END) return;
         EntityPlayer p = e.player;
         if (p == null || p.worldObj == null || p.worldObj.isRemote) return;

@@ -113,6 +113,7 @@ public class GuiPortableStorage extends GuiContainer {
         // 一列悬浮图标按钮在面板左侧外缘。
         int bx = this.guiLeft - BTN_W - 2;
         this.buttonList.clear();
+        this.buttonList.add(new GuiButton(108, Math.max(0,guiLeft-27), guiTop+ySize-18, 25, 16, "透视"));
         int by = this.guiTop + 4;
         this.stackBtn = new IconButton(1, bx, by, BTN_W, 0);
         this.stackBtn.tip = () -> (this.stackMode ? "§a匹配已有物品" : "§c全部收纳") + "\n§7左键收纳,右键切换模式";
@@ -485,6 +486,7 @@ public class GuiPortableStorage extends GuiContainer {
 
     @Override
     protected void actionPerformed(GuiButton b) {
+        if (b.id == 108) { mc.displayGuiScreen(new HighlightPanel()); return; }
         if (b.id == 1) {
             // 左键执行当前模式: 全部收纳(4) 或 仅补充已有(5)。右键切换模式在 mouseClicked 处理。
             sendGridAction(this.stackMode ? 5 : 4, 0L);
