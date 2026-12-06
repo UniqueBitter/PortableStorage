@@ -65,7 +65,13 @@ final class BlockHighlightScreen extends Screen {
         }
         int y = top + 28 + rows * 21;
         previous = button(left, y, 27, "<", () -> changePage(-1));
-        action = button(left + (panelWidth - 54) / 2, y, 54, "", this::switchMode);
+        action = button(left + 31, y, 54, "", this::switchMode);
+        Button nonEmpty = addButton(new Button(left + 89, y, panelWidth - 120, 20, nonEmptyLabel(), button -> {
+            PsConfig.setNonEmptyChestsOnly(!PsConfig.nonEmptyChestsOnly());
+            BlockHighlights.invalidate();
+            button.setMessage(nonEmptyLabel());
+        }));
+        nonEmpty.active = minecraft.getSingleplayerServer() != null;
         next = button(left + panelWidth - 27, y, 27, ">", () -> changePage(1));
         range = addButton(new RangeSlider(left, y + 23, panelWidth));
         int footerWidth = (panelWidth - 15) / 4;
@@ -89,6 +95,11 @@ final class BlockHighlightScreen extends Screen {
         updateNightVisionLabel();
         search.setResponder(text -> { page = 0; refresh(); });
         refresh();
+    }
+
+    private TextComponent nonEmptyLabel() {
+        String state = minecraft.getSingleplayerServer() == null ? "单人可用" : (PsConfig.nonEmptyChestsOnly() ? "开" : "关");
+        return new TextComponent("仅非空箱 " + state);
     }
 
     private void updateNightVisionLabel() {

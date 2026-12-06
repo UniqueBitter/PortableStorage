@@ -48,8 +48,9 @@ public final class BlockHighlights {
     private static final int MAX_COLUMNS_PER_TICK = 12;
     private static final long SCAN_BUDGET_NANOS = 2_000_000L;
     private static final int CHEST_REFRESH_TICKS = 3;
-    private record Match(int x, int y, int z, int distance, int color, boolean chest) {}
+    private record Match(int x, int y, int z, int distance, int color, Block block) {}
 
+    private static final ChestContentsFilter chestContents = new ChestContentsFilter();
     private static final Map<Block, Integer> targets = new HashMap<>();
     private static final PriorityQueue<Match> nearest =
         new PriorityQueue<>(Comparator.comparingInt(Match::distance).reversed());
@@ -60,6 +61,8 @@ public final class BlockHighlights {
     private static int column;
     private static boolean firstScan = true;
     private static boolean chestsOnly;
+    private static boolean hasChestTargets;
+    private static boolean filterChests;
     private static int chestCooldown;
 
     private BlockHighlights() {}
@@ -92,6 +95,7 @@ public final class BlockHighlights {
         firstScan = true;
         chestCooldown = 0;
         columns.clear();
+        chestContents.reset();
         targets.clear();
         boxes.clear();
         nearest.clear();
@@ -116,10 +120,19 @@ public final class BlockHighlights {
             }
             chestsOnly = targets.keySet().stream().allMatch(block ->
                 block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.ENDER_CHEST);
+            hasChestTargets = targets.keySet().stream().anyMatch(block -> block instanceof ChestBlock || block == Blocks.ENDER_CHEST);
         }
         if (targets.isEmpty()) return;
         int radius = PsConfig.blockRadius();
         BlockPos here = mc.player.blockPosition();
+        var server = mc.getSingleplayerServer();
+        filterChests = hasChestTargets && PsConfig.nonEmptyChestsOnly() && server != null;
+        if (filterChests && chestContents.update(server, mc.level.dimension(), mc.player.getUUID(), radius)) {
+            chestCooldown = 0;
+            if (!chestsOnly) publishBoxes();
+            center = null;
+            firstScan = true;
+        }
         if (chestsOnly) {
             if (chestCooldown == 0) {
                 refreshChests(here, radius);
@@ -165,9 +178,11 @@ public final class BlockHighlights {
             int dz = pos.getZ() - here.getZ();
             int distance = dx * dx + dy * dy + dz * dz;
             if (distance > radiusSquared) continue;
-            Block block = entity.getBlockState().getBlock();
-            Integer color = targets.get(block);
-            if (color != null) addMatch(pos.getX(), pos.getY(), pos.getZ(), distance, color, block instanceof ChestBlock);
+            BlockState state = entity.getBlockState();
+            Integer color = targets.get(state.getBlock());
+            if (color != null && chestVisible(pos, state)) {
+                addMatch(pos.getX(), pos.getY(), pos.getZ(), distance, color, state.getBlock());
+            }
         }
         publishBoxes();
     }
@@ -211,8 +226,14 @@ public final class BlockHighlights {
         Set<BlockPos> outlinedChests = new HashSet<>();
         for (Match match : nearest) {
             BlockPos pos = new BlockPos(match.x(), match.y(), match.z());
+            boolean chest = match.block() instanceof ChestBlock;
+            if (filterChests && (chest || match.block() == Blocks.ENDER_CHEST)) {
+                if (!level.hasChunkAt(pos)) continue;
+                BlockState state = level.getBlockState(pos);
+                if (state.getBlock() != match.block() || !chestVisible(pos, state)) continue;
+            }
             AABB box = new AABB(pos);
-            if (match.chest()) {
+            if (chest) {
                 if (!outlinedChests.add(pos) || !level.hasChunkAt(pos)) continue;
                 BlockState state = level.getBlockState(pos);
                 BlockPos other = pairedChest(pos, state);
@@ -223,6 +244,15 @@ public final class BlockHighlights {
             }
             boxes.computeIfAbsent(match.color(), color -> new ArrayList<>()).add(box);
         }
+    }
+
+    private static boolean chestVisible(BlockPos pos, BlockState state) {
+        if (!filterChests) return true;
+        Block block = state.getBlock();
+        if (!(block instanceof ChestBlock) && block != Blocks.ENDER_CHEST) return true;
+        if (chestContents.contains(pos)) return true;
+        BlockPos other = pairedChest(pos, state);
+        return other != null && chestContents.contains(other);
     }
 
     private static BlockPos pairedChest(BlockPos pos, BlockState state) {
@@ -255,11 +285,17 @@ public final class BlockHighlights {
                         int dx = (chunkX << 4) + x - center.getX();
                         int distance = yz + dx * dx;
                         if (distance > radius * radius || (nearest.size() == LIMIT && distance >= nearest.peek().distance())) continue;
-                        Block block = section.getBlockState(x, y, z).getBlock();
+                        BlockState state = section.getBlockState(x, y, z);
+                        Block block = state.getBlock();
                         Integer color = targets.get(block);
                         if (color == null) continue;
-                        changed |= addMatch((chunkX << 4) + x, (sy << 4) + y, (chunkZ << 4) + z,
-                            distance, color, block instanceof ChestBlock);
+                        int worldX = (chunkX << 4) + x;
+                        int worldY = (sy << 4) + y;
+                        int worldZ = (chunkZ << 4) + z;
+                        boolean chest = block instanceof ChestBlock;
+                        if (filterChests && (chest || block == Blocks.ENDER_CHEST)
+                                && !chestVisible(new BlockPos(worldX, worldY, worldZ), state)) continue;
+                        changed |= addMatch(worldX, worldY, worldZ, distance, color, block);
                     }
                 }
             }
@@ -267,12 +303,12 @@ public final class BlockHighlights {
         return changed;
     }
 
-    private static boolean addMatch(int x, int y, int z, int distance, int color, boolean chest) {
+    private static boolean addMatch(int x, int y, int z, int distance, int color, Block block) {
         if (nearest.size() == LIMIT) {
             if (distance >= nearest.peek().distance()) return false;
             nearest.remove();
         }
-        nearest.add(new Match(x, y, z, distance, color, chest));
+        nearest.add(new Match(x, y, z, distance, color, block));
         return true;
     }
 
