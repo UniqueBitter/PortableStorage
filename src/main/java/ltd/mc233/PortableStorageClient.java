@@ -49,6 +49,7 @@ public final class PortableStorageClient implements ClientModInitializer {
         ScreenRegistry.register(PortableStorage.STORAGE_MENU, PortableStorageScreen::new);
         PsClientNetwork.registerReceivers();
         ltd.mc233.client.ItemGlowRenderer.register();
+        ltd.mc233.client.ContainerGlowRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(PortableStorageClient::onClientTick);
     }

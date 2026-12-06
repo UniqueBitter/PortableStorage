@@ -37,6 +37,8 @@ public final class PsConfig {
     private static boolean autoFocusSearch = true;
     private static boolean glowEnabled = true;
     private static int glowRadius = 32;
+    private static boolean containerGlow;
+    private static int containerRadius = 32;
     /**
      * 读配置。文件不存在就按默认值现写一份出来。
      * <p>
@@ -51,6 +53,8 @@ public final class PsConfig {
                     if (o.has("luckBonus")) luckBonus = clamp(o.get("luckBonus").getAsInt(), 0, 1024);
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
+                    if (o.has("containerGlow")) containerGlow = o.get("containerGlow").getAsBoolean();
+                    if (o.has("containerRadius")) containerRadius = clamp(o.get("containerRadius").getAsInt(), 4, 128);
                     if (o.has("glowEnabled")) glowEnabled = o.get("glowEnabled").getAsBoolean();
                     if (o.has("glowRadius")) glowRadius = clamp(o.get("glowRadius").getAsInt(), 4, 128);
                     if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
@@ -68,6 +72,8 @@ public final class PsConfig {
             o.addProperty("luckBonus", luckBonus);
             o.addProperty("magnetRadius", magnetRadius);
             o.addProperty("autoRestock", autoRestock);
+            o.addProperty("containerGlow", containerGlow);
+            o.addProperty("containerRadius", containerRadius);
             o.addProperty("glowEnabled", glowEnabled);
             o.addProperty("glowRadius", glowRadius);
             o.addProperty("autoFocusSearch", autoFocusSearch);
@@ -110,6 +116,16 @@ public final class PsConfig {
 
     public static int glowRadius() {
         return glowRadius;
+    }
+
+    public static boolean containerGlow() { return containerGlow; }
+
+    public static int containerRadius() { return containerRadius; }
+
+    public static void setContainerGlow(boolean enabled, int radius) {
+        containerGlow = enabled;
+        containerRadius = clamp(radius, 4, 128);
+        save();
     }
 
     public static void setGlow(boolean enabled, int radius) {
