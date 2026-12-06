@@ -2,6 +2,8 @@
 package ltd.mc233.server;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.SharedSuggestionProvider;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -27,8 +29,68 @@ public final class PsCommands {
 
     private PsCommands() {}
 
+    private static void publish(CommandDispatcher<CommandSourceStack> dispatcher,
+            CommandDispatcher<CommandSourceStack> commands) {
+        dispatcher.register(Commands.literal("ub").executes(ctx -> help(dispatcher, ctx.getSource()))
+            .then(Commands.literal("help").executes(ctx -> help(dispatcher, ctx.getSource()))));
+        var ub = dispatcher.getRoot().getChild("ub");
+        for (var command : commands.getRoot().getChildren()) {
+            ub.addChild(command);
+            dispatcher.getRoot().addChild(command);
+        }
+    }
+
+    private static int help(CommandDispatcher<CommandSourceStack> dispatcher, CommandSourceStack source) {
+        var ub = dispatcher.getRoot().getChild("ub");
+        var names = new java.util.TreeSet<String>();
+        for (var node : ub.getChildren()) {
+            if (node.canUse(source)) names.add(node.getName());
+        }
+        msg(source, "随身仓库指令  /ub <指令>，也可以直接输入独立指令", ChatFormatting.AQUA);
+        msg(source, String.join("、", names), ChatFormatting.GRAY);
+        msg(source, "/ub glow [4–128]  客户端掉落物名牌（itemglow、portablestorage:loot）", ChatFormatting.GRAY);
+        if (ub.getChild("noclip").canUse(source))
+            msg(source, "/ub fly noclip [on|off]  飞行穿墙", ChatFormatting.GRAY);
+        if (ub.getChild("vacuum").canUse(source))
+            msg(source, "/ub vacuum [范围] [容器类型]  收入仓库，例如 /ub vacuum 16 chest", ChatFormatting.GRAY);
+        return 1;
+    }
+    private static boolean isLocalOwner(CommandSourceStack src) {
+        return src.getEntity() instanceof ServerPlayer player && FlightNoClip.isLocalOwner(player);
+    }
+
+    private static int setNoClip(CommandSourceStack src, Boolean enabled) throws CommandSyntaxException {
+        ServerPlayer player = src.getPlayerOrException();
+        boolean on = enabled == null ? !FlightNoClip.enabled(player) : enabled;
+        FlightNoClip.setEnabled(player, on);
+        String text = on ? "飞行穿墙已开启" : "飞行穿墙已关闭";
+        if (on && !player.getAbilities().flying) text += player.getAbilities().mayfly ? "，开始飞行后生效" : "，请先用 /fly 并开始飞行";
+        msg(src, text, on ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+        return 1;
+    }
+
+    private static int vacuum(CommandSourceStack src, int radius, String filter) throws CommandSyntaxException {
+        ServerPlayer player = src.getPlayerOrException();
+        if (player.isSpectator()) {
+            msg(src, "请离开旁观模式后再收取容器", ChatFormatting.GRAY);
+            return 0;
+        }
+        ContainerVacuum.Result result = ContainerVacuum.collect(player, radius, filter);
+        if (result.stacks() == 0) {
+            msg(src, radius + " 格内没有可收取的容器物品", ChatFormatting.GRAY);
+            return 0;
+        }
+        msg(src, "已从 " + result.containers() + " 个容器收取 " + result.stacks() + " 组物品到随身仓库",
+            ChatFormatting.GREEN);
+        return result.containers();
+    }
+
+
+
     public static void register(RegisterCommandsEvent event) {
-        registerPlayerCommands(event.getDispatcher());
+        var commands = new CommandDispatcher<CommandSourceStack>();
+        registerPlayerCommands(commands);
+        publish(event.getDispatcher(), commands);
     }
 
     private static boolean isPlayer(CommandSourceStack src) {
@@ -36,6 +98,17 @@ public final class PsCommands {
     }
 
     private static void registerPlayerCommands(CommandDispatcher<CommandSourceStack> d) {
+        var vacuum = d.register(Commands.literal("vacuum").requires(PsCommands::isLocalOwner)
+            .executes(ctx -> vacuum(ctx.getSource(), 32, ""))
+            .then(Commands.argument("范围", IntegerArgumentType.integer(1, 256))
+                .executes(ctx -> vacuum(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "范围"), ""))
+                .then(Commands.argument("容器类型", StringArgumentType.greedyString())
+                    .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(java.util.List.of("chest", "barrel", "hopper", "furnace", "minecart", "shulker"), builder))
+                    .executes(ctx -> vacuum(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "范围"),
+                        StringArgumentType.getString(ctx, "容器类型"))))));
+        d.register(Commands.literal("sweep").requires(PsCommands::isLocalOwner)
+            .executes(vacuum.getCommand()).redirect(vacuum));
+
         // /god —— 六项各自独立。无参 = 全关则全开, 否则全关。
         var god = Commands.literal("god").requires(PsCommands::isPlayer).executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
@@ -90,7 +163,12 @@ public final class PsCommands {
                                     IntegerArgumentType.getInteger(ctx, "倍数")))));
         }
 
-        d.register(Commands.literal("fly").requires(PsCommands::isPlayer).executes(PsCommands::fly));
+        var noclip = Commands.literal("noclip").requires(PsCommands::isLocalOwner)
+            .executes(ctx -> setNoClip(ctx.getSource(), null))
+            .then(Commands.literal("on").executes(ctx -> setNoClip(ctx.getSource(), true)))
+            .then(Commands.literal("off").executes(ctx -> setNoClip(ctx.getSource(), false)));
+        d.register(Commands.literal("fly").requires(PsCommands::isPlayer).executes(PsCommands::fly).then(noclip));
+        d.register(noclip);
 
         d.register(
             Commands.literal("repair")
@@ -178,6 +256,7 @@ public final class PsCommands {
         Abilities a = p.getAbilities();
         a.mayfly = !a.mayfly;
         if (!a.mayfly) a.flying = false;
+        FlightNoClip.update(p);
         p.onUpdateAbilities();
         msg(ctx.getSource(), "飞行 " + (a.mayfly ? "开" : "关"), a.mayfly ? ChatFormatting.GREEN : ChatFormatting.GRAY);
         return 1;

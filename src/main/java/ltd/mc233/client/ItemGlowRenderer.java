@@ -38,6 +38,21 @@ public final class ItemGlowRenderer {
     private ItemGlowRenderer() {}
 
     @SubscribeEvent
+    public static void storageButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post event) {
+        if (event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen
+                && screen.getMenu() instanceof ltd.mc233.menu.PortableStorageMenu) {
+            event.addListener(net.minecraft.client.gui.components.Button.builder(Component.literal("透视"),
+                b -> Minecraft.getInstance().setScreen(new BlockHighlightScreen(null)))
+                .bounds(screen.getGuiLeft() + screen.getXSize() + 2, screen.getGuiTop() + 39, 24, 16).build());
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        BlockHighlights.tick(Minecraft.getInstance());
+    }
+
+    @SubscribeEvent
     public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
         for (String name : new String[] { "glow", "itemglow", "portablestorage:loot" }) {
             event.getDispatcher().register(Commands.literal(name).executes(ctx -> {
@@ -61,7 +76,9 @@ public final class ItemGlowRenderer {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !PsConfig.glowEnabled()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        BlockHighlights.draw(event.getPoseStack(), event.getCamera().getPosition());
+        if (!PsConfig.glowEnabled()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
 

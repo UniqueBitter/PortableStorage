@@ -57,6 +57,9 @@ public final class PortableStorage {
         ATTRIBUTES.register(modBus);
         modBus.addListener((EntityAttributeModificationEvent event) -> event.add(EntityType.PLAYER, MINING_SPEED));
         NeoForge.EVENT_BUS.addListener(PsCommands::register);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer player) ltd.mc233.server.FlightNoClip.forget(player);
+        });
         NeoForge.EVENT_BUS.addListener(GodHandler::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(GodHandler::onDamage);
         NeoForge.EVENT_BUS.addListener(GodHandler::onTick);
