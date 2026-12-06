@@ -3,6 +3,18 @@
   "minVersion": "0.8",
   "package": "ltd.mc233.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["MiningProgressMixin", "MiningToolMixin"],
-  "injectors": {"defaultRequire": 1}
+  "mixins": [
+    "MiningProgressMixin",
+    "MiningToolMixin",
+    "FlightNoClipPlayerMixin",
+    "FlightNoClipConnectionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "ChestItemsAccessor",
+    "HighlightLightMixin",
+    "LocalCommandPrefixMixin"
+  ]
 }

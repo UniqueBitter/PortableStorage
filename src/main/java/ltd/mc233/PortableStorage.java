@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 package ltd.mc233;
 
+import ltd.mc233.server.FlightNoClip;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,6 +48,8 @@ public final class PortableStorage implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+            FlightNoClip.forget(handler.player));
         PsConfig.load();
         PsNetwork.registerServer();
         PsCommands.register();

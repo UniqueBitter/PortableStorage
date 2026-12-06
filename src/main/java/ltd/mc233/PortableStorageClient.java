@@ -42,6 +42,10 @@ public final class PortableStorageClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         // 注册后会出现在"控制"设置里, 玩家可自行改键(所以默认 B/K/F 不写死)
+        KeyBindingHelper.registerKeyBinding(ltd.mc233.client.BlockHighlights.MENU);
+        ClientTickEvents.END_CLIENT_TICK.register(ltd.mc233.client.BlockHighlights::tick);
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.LAST.register(ctx ->
+            ltd.mc233.client.BlockHighlights.draw(ctx.matrixStack(), ctx.camera().getPosition()));
         KeyBindingHelper.registerKeyBinding(OPEN);
         KeyBindingHelper.registerKeyBinding(MAGNET);
         KeyBindingHelper.registerKeyBinding(DEPOSIT_ALL);
