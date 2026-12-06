@@ -6,7 +6,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import com.mojang.blaze3d.vertex.PoseStack;
-import ltd.mc233.PortableStorageClient;
 import ltd.mc233.PsConfig;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -160,8 +159,7 @@ final class BlockHighlightScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (!search.isFocused() && (PortableStorageClient.HIGHLIGHT_MENU.matches(key, scan)
-                || minecraft.options.keyInventory.matches(key, scan))) {
+        if (!search.isFocused() && minecraft.options.keyInventory.matches(key, scan)) {
             onClose();
             return true;
         }

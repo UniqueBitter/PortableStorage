@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Map;
 
-import ltd.mc233.PortableStorageClient;
 import ltd.mc233.PsConfig;
 import net.fabricmc.fabric.api.client.command.v1.ClientCommandManager;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -43,10 +42,12 @@ public final class BlockHighlights {
     private BlockHighlights() {}
 
     public static void register() {
-        ClientCommandManager.DISPATCHER.register(ClientCommandManager.literal("blockesp").executes(ctx -> {
-            openMenu = true;
-            return 1;
-        }));
+        ClientCommandManager.DISPATCHER.register(ClientCommandManager.literal("blockesp")
+            .executes(ctx -> {
+                openMenu = true;
+                return 1;
+            })
+            .then(ClientCommandManager.literal("pick").executes(ctx -> pick(Minecraft.getInstance()))));
         ClientTickEvents.END_CLIENT_TICK.register(BlockHighlights::tick);
         WorldRenderEvents.LAST.register(context -> {
             if (level == context.world()) {
@@ -82,10 +83,6 @@ public final class BlockHighlights {
             if (level != null) invalidate();
             openMenu = false;
             return;
-        }
-        if (mc.screen == null) {
-            while (PortableStorageClient.PICK_HIGHLIGHT.consumeClick()) pick(mc);
-            if (PortableStorageClient.HIGHLIGHT_MENU.consumeClick()) openMenu = true;
         }
         if (openMenu) {
             openMenu = false;
@@ -124,17 +121,18 @@ public final class BlockHighlights {
         }
     }
 
-    private static void pick(Minecraft mc) {
-        if (mc.gameMode == null) return;
+    private static int pick(Minecraft mc) {
+        if (mc.gameMode == null || mc.player == null || mc.level == null) return 0;
         HitResult hit = mc.player.pick(mc.gameMode.getPickRange(), 1F, true);
         if (hit.getType() != HitResult.Type.BLOCK) {
             mc.player.displayClientMessage(new TextComponent("请对准附近的方块"), true);
-            return;
+            return 0;
         }
         Block block = mc.level.getBlockState(((BlockHitResult) hit).getBlockPos()).getBlock();
-        if (!selectable(block)) return;
+        if (!selectable(block)) return 0;
         boolean added = toggle(block);
         mc.player.displayClientMessage(new TextComponent((added ? "已选中 " : "已取消 ") + block.getName().getString()), true);
+        return 1;
     }
 
     private static void scanColumn(int chunkX, int chunkZ, int radius) {
