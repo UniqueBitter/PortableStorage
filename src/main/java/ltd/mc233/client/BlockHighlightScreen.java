@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 
 final class BlockHighlightScreen extends Screen {
     private record Entry(Block block, String id, String name) {}
+    private final Block targetedBlock;
     private final List<Entry> catalog = new ArrayList<>();
     private final List<Entry> matches = new ArrayList<>();
     private final List<Button> slots = new ArrayList<>();
@@ -25,8 +26,9 @@ final class BlockHighlightScreen extends Screen {
     private String mainSearch = "";
     private int mainPage, page, left, top, panelWidth, rows;
 
-    BlockHighlightScreen() {
+    BlockHighlightScreen(Block targetedBlock) {
         super(new TextComponent("方块透视"));
+        this.targetedBlock = targetedBlock;
         for (Block block : Registry.BLOCK) {
             if (BlockHighlights.selectable(block))
                 catalog.add(new Entry(block, Registry.BLOCK.getKey(block).toString(), block.getName().getString()));
@@ -42,7 +44,7 @@ final class BlockHighlightScreen extends Screen {
         panelWidth = Math.min(216, width - 16);
         left = (width - panelWidth) / 2;
         top = (height - 79 - rows * 21) / 2;
-        search = addButton(new EditBox(font, left, top + 1, panelWidth, 16, new TextComponent("搜索矿石/方块")));
+        search = addButton(new EditBox(font, left, top + 1, panelWidth, 16, new TextComponent("搜索方块")));
         search.setMaxLength(128);
         search.setValue(query);
         int w = (panelWidth - 5) / 2;
@@ -62,12 +64,19 @@ final class BlockHighlightScreen extends Screen {
         action = button(left + 30, y, 54, "", this::switchMode);
         range = button(left + 87, y, panelWidth - 117, "", () -> stepRange(1));
         next = button(left + panelWidth - 27, y, 27, ">", () -> changePage(1));
-        button(left, y + 25, w, "全部开/关", () -> {
+        int footerWidth = (panelWidth - 10) / 3;
+        button(left, y + 25, footerWidth, "全部开/关", () -> {
             PsConfig.toggleAllBlocks();
             BlockHighlights.invalidate();
             refresh();
         });
-        button(left + w + 5, y + 25, w, "完成", this::onClose);
+        button(left + footerWidth + 5, y + 25, footerWidth, "选准星方块", () -> {
+            BlockHighlights.toggle(targetedBlock);
+            if (adding) switchMode();
+            search.setValue(Registry.BLOCK.getKey(targetedBlock).toString());
+            refresh();
+        }).active = targetedBlock != null;
+        button(left + (footerWidth + 5) * 2, y + 25, footerWidth, "完成", this::onClose);
         search.setResponder(text -> { page = 0; refresh(); });
         refresh();
     }
@@ -118,7 +127,7 @@ final class BlockHighlightScreen extends Screen {
                 slot.setMessage(new TextComponent(name + suffix));
             }
         }
-        search.setSuggestion(q.isEmpty() ? (adding ? "添加方块：搜索名称或 ID…" : "搜索已追踪的矿石/方块…") : "");
+        search.setSuggestion(q.isEmpty() ? (adding ? "添加方块：搜索名称或 ID…" : "搜索已追踪的方块…") : "");
         previous.active = page > 0;
         next.active = page + 1 < pages();
         range.setMessage(new TextComponent("范围 " + PsConfig.blockRadius()));

@@ -6,16 +6,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -46,16 +47,14 @@ public final class PsConfig {
     private static int glowRadius = 32;
     private static final Set<String> highlightedBlocks = new LinkedHashSet<>();
     public static final int DEFAULT_BLOCK_COLOR = 0x26f2ff;
+    private static final String CHEST_ID = "minecraft:chest";
     private static final Map<String, Integer> blockColors = new LinkedHashMap<>();
     private static final int[] BLOCK_RADII = {8, 16, 32, 48, 64, 80, 128};
     private static int radiusIndex = 2;
     static {
-        for (String ore : new String[]{"coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore",
-                "lapis_ore", "redstone_ore", "nether_quartz_ore", "nether_gold_ore", "ancient_debris"})
-            blockColors.put("minecraft:" + ore, DEFAULT_BLOCK_COLOR);
+        blockColors.put(CHEST_ID, DEFAULT_BLOCK_COLOR);
     }
-    private static boolean containerGlow;
-    private static int containerRadius = 32;
+
     /**
      * 读配置。文件不存在就按默认值现写一份出来。
      * <p>
@@ -70,27 +69,7 @@ public final class PsConfig {
                     if (o.has("luckBonus")) luckBonus = clamp(o.get("luckBonus").getAsInt(), 0, 1024);
                     if (o.has("magnetRadius")) magnetRadius = clamp(o.get("magnetRadius").getAsInt(), 1, 128);
                     if (o.has("autoRestock")) autoRestock = o.get("autoRestock").getAsBoolean();
-                    if (o.has("blockRadius")) {
-                        for (int i = 0; i < BLOCK_RADII.length; i++)
-                            if (BLOCK_RADII[i] == o.get("blockRadius").getAsInt()) radiusIndex = i;
-                    }
-                    if (o.has("blockColors") && o.get("blockColors").isJsonObject()) {
-                        blockColors.clear();
-                        for (var e : o.getAsJsonObject("blockColors").entrySet()) {
-                            if (e.getValue().isJsonPrimitive() && e.getValue().getAsJsonPrimitive().isNumber())
-                                blockColors.put(e.getKey(), e.getValue().getAsInt() & 0xffffff);
-                        }
-                    }
-                    if (o.has("highlightedBlocks") && o.get("highlightedBlocks").isJsonArray()) {
-                        highlightedBlocks.clear();
-                        for (JsonElement id : o.getAsJsonArray("highlightedBlocks")) {
-                            if (id.isJsonPrimitive() && id.getAsJsonPrimitive().isString()) highlightedBlocks.add(id.getAsString());
-                        }
-                    }
-                    for (String id : highlightedBlocks) blockColors.putIfAbsent(id, DEFAULT_BLOCK_COLOR);
-                    if (o.has("blockGlow") && !o.get("blockGlow").getAsBoolean()) highlightedBlocks.clear();
-                    if (o.has("containerGlow")) containerGlow = o.get("containerGlow").getAsBoolean();
-                    if (o.has("containerRadius")) containerRadius = clamp(o.get("containerRadius").getAsInt(), 4, 128);
+                    loadBlockHighlights(o);
                     if (o.has("glowEnabled")) glowEnabled = o.get("glowEnabled").getAsBoolean();
                     if (o.has("glowRadius")) glowRadius = clamp(o.get("glowRadius").getAsInt(), 4, 128);
                     if (o.has("autoFocusSearch")) autoFocusSearch = o.get("autoFocusSearch").getAsBoolean();
@@ -100,6 +79,48 @@ public final class PsConfig {
             PortableStorage.LOG.warn("读取配置失败, 用默认值: {}", FILE, e);
         }
         save();
+    }
+
+    private static void loadBlockHighlights(JsonObject o) {
+        if (o.has("blockRadius")) {
+            setClosestBlockRadius(o.get("blockRadius").getAsInt());
+        }
+        if (o.has("blockColors") && o.get("blockColors").isJsonObject()) {
+            blockColors.clear();
+            for (var e : o.getAsJsonObject("blockColors").entrySet()) {
+                if (e.getValue().isJsonPrimitive() && e.getValue().getAsJsonPrimitive().isNumber())
+                    blockColors.put(e.getKey(), e.getValue().getAsInt() & 0xffffff);
+            }
+        }
+        if (o.has("highlightedBlocks") && o.get("highlightedBlocks").isJsonArray()) {
+            highlightedBlocks.clear();
+            for (JsonElement id : o.getAsJsonArray("highlightedBlocks")) {
+                if (id.isJsonPrimitive() && id.getAsJsonPrimitive().isString()) highlightedBlocks.add(id.getAsString());
+            }
+        }
+        for (String id : highlightedBlocks) blockColors.putIfAbsent(id, DEFAULT_BLOCK_COLOR);
+        if (o.has("blockGlow") && !o.get("blockGlow").getAsBoolean()) highlightedBlocks.clear();
+        if (o.has("containerGlow")) {
+            // 清理旧列表中未启用、未调色的预置矿石。玩家启用或调色过的条目继续保留。
+            for (String ore : new String[] {"coal_ore", "iron_ore", "gold_ore", "diamond_ore", "emerald_ore",
+                    "lapis_ore", "redstone_ore", "nether_quartz_ore", "nether_gold_ore", "ancient_debris"}) {
+                String id = "minecraft:" + ore;
+                if (!highlightedBlocks.contains(id)) blockColors.remove(id, DEFAULT_BLOCK_COLOR);
+            }
+            if (!o.has("blockColors") || !tracksBlock(CHEST_ID)) {
+                blockColors.putIfAbsent(CHEST_ID, DEFAULT_BLOCK_COLOR);
+                if (o.get("containerGlow").getAsBoolean()) highlightedBlocks.add(CHEST_ID);
+            }
+            if (!o.has("blockRadius") && o.has("containerRadius")) {
+                setClosestBlockRadius(clamp(o.get("containerRadius").getAsInt(), 4, 128));
+            }
+        }
+    }
+
+    private static void setClosestBlockRadius(int radius) {
+        for (int i = 0; i < BLOCK_RADII.length; i++) {
+            if (Math.abs((long) BLOCK_RADII[i] - radius) < Math.abs((long) blockRadius() - radius)) radiusIndex = i;
+        }
     }
 
     public static void save() {
@@ -113,10 +134,8 @@ public final class PsConfig {
             blockColors.forEach((id, rgb) -> colors.addProperty(id, rgb));
             o.add("blockColors", colors);
             JsonArray targets = new JsonArray();
-            highlightedBlocks.forEach(id -> targets.add(new com.google.gson.JsonPrimitive(id)));
+            highlightedBlocks.forEach(id -> targets.add(new JsonPrimitive(id)));
             o.add("highlightedBlocks", targets);
-            o.addProperty("containerGlow", containerGlow);
-            o.addProperty("containerRadius", containerRadius);
             o.addProperty("glowEnabled", glowEnabled);
             o.addProperty("glowRadius", glowRadius);
             o.addProperty("autoFocusSearch", autoFocusSearch);
@@ -165,12 +184,10 @@ public final class PsConfig {
         return Collections.unmodifiableSet(highlightedBlocks);
     }
 
-    public static boolean toggleBlock(String id) {
+    public static void toggleBlock(String id) {
         blockColors.putIfAbsent(id, DEFAULT_BLOCK_COLOR);
-        boolean added = highlightedBlocks.add(id);
-        if (!added) highlightedBlocks.remove(id);
+        if (!highlightedBlocks.add(id)) highlightedBlocks.remove(id);
         save();
-        return added;
     }
 
     public static boolean tracksBlock(String id) { return blockColors.containsKey(id); }
@@ -197,16 +214,6 @@ public final class PsConfig {
     public static void toggleAllBlocks() {
         if (highlightedBlocks.isEmpty()) highlightedBlocks.addAll(blockColors.keySet());
         else highlightedBlocks.clear();
-        save();
-    }
-
-    public static boolean containerGlow() { return containerGlow; }
-
-    public static int containerRadius() { return containerRadius; }
-
-    public static void setContainerGlow(boolean enabled, int radius) {
-        containerGlow = enabled;
-        containerRadius = clamp(radius, 4, 128);
         save();
     }
 

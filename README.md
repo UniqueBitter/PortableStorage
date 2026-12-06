@@ -49,8 +49,6 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 | `/psreload`（别名 `/psreindex`） | 所有人 | 重建随身仓库的搜索索引（改语言/装了改名 mod 后用） |
 | `/god [模式] [on\|off]` | 所有玩家 | 六项各自独立开关。无参 = 六项全关则全开、否则全关；带模式名 = 只切那一项。改完只回一句「哪项 开/关」 |
 | `/fly` | 所有玩家 | 切换飞行 |
-| `/blockesp` | 所有玩家 | 打开双列透视面板，默认快捷键为 `O`。左键开关、右键调 RGB、Ctrl+右键移除；点「添加」可按方块名或 ID 搜索。对准方块输入 `/blockesp pick` 也能切换。半径默认 32 格，可在 8–128 格间分档切换，显示最近的 1024 个匹配方块。 |
-| `/chestesp [on\|off\|半径]` | 所有玩家 | 穿墙显示附近容器的金色线框。默认关闭，半径默认 32 格，可设 4–128 格；双箱显示为一个框。 |
 | `/glow [半径]` | 所有玩家 | 显示掉落物名牌，可用 4–128 格。别名 `/itemglow`、`/portablestorage:loot` |
 | `/flyspeed <倍数>` | 所有玩家 | 调整飞行速度，范围 0.1–50，1 为默认速度 |
 | `/minespeed`（别名 `/insta`、`/instabreak`） | 所有玩家 | 无参切换，接受 `on`、`off` 或 1–10000 的倍数 |
@@ -87,6 +85,9 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 | `B` | 打开随身仓库 |
 | `F` | 一键收纳（跟随当前收纳模式） |
 | `K` | 切换磁铁档位 |
+| `O` | 打开透视面板 |
+
+透视面板默认只列普通箱子。左键切换高亮，右键调色，Ctrl 加右键移除。点击「添加」可搜索其他方块，点击「选准星方块」可切换打开面板前指向的方块。双箱显示为一个线框。
 
 ## 配置
 
@@ -106,7 +107,7 @@ Minecraft **1.16.5 Fabric** 的随身大仓库 mod。按一个键，随时随地
 # 使用 JDK 21 运行 Gradle
 $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot'
 .\gradlew.bat build
-# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.11.jar
+# 产物: build/libs/PortableStorage-1.16.5-fabric-2.0.12.jar
 ```
 
 - 构建用 **Fabric Loom 1.17**，跑在 Gradle 9.7 + JDK 21 上，发布包兼容 Java 8。
