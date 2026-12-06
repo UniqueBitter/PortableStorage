@@ -58,7 +58,12 @@ public final class PsNetwork {
      */
     public static void registerServer() {
         net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents.REGISTER.register((handler, sender, server, channels) -> {
-            if (channels.contains(MINE_SPEED)) server.execute(() -> syncMining(handler.player));
+            if (!channels.contains(MINE_SPEED)) return;
+            server.execute(() -> {
+                // 1.16.5 在连接构造期间就会通知已注册频道。首次同步由 JOIN 处理。
+                ServerPlayer player = handler.player;
+                if (server.getPlayerList().getPlayer(player.getUUID()) == player) syncMining(player);
+            });
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
             (handler, sender, server) -> syncMining(handler.player));
